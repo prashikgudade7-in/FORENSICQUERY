@@ -1,141 +1,123 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  Activity, AlertTriangle, Archive, ArrowDownRight, ArrowUpRight,
-  Bell, BookOpen, BriefcaseBusiness, ChevronDown, CircleHelp,
-  Clock3, FileSearch, FileText, Fingerprint, FolderOpen, LayoutDashboard,
-  LockKeyhole, Menu, Moon, MoreHorizontal, Plus, Search, Settings,
-  ShieldCheck, SlidersHorizontal, Sun, UploadCloud, Users, X
+  Activity, AlertTriangle, Archive, ArrowDownToLine, ArrowUpRight, Bell, BookOpen,
+  BriefcaseBusiness, CalendarDays, Check, ChevronDown, Clock3, FileSearch, FileText,
+  Fingerprint, FolderOpen, LayoutDashboard, LockKeyhole, Menu, Moon, MoreHorizontal,
+  Plus, Search, Settings, ShieldCheck, Sun, Trash2, UploadCloud, Users, X, Download,
+  MessageSquare, Filter, Eye, Pencil, Send, Sparkles
 } from 'lucide-react'
 
-const navigation = [
+const NAV = [
   { label: 'Overview', icon: LayoutDashboard },
-  { label: 'Investigations', icon: BriefcaseBusiness, badge: '04' },
+  { label: 'Investigations', icon: BriefcaseBusiness },
   { label: 'Evidence vault', icon: Archive },
   { label: 'AI investigation', icon: FileSearch },
   { label: 'Analysis', icon: Activity },
   { label: 'Reports', icon: FileText },
 ]
-
-const cases = [
-  { id: 'FQ-2026-014', title: 'Northbridge Data Incident', type: 'Digital forensics', status: 'In review', updated: '12 min ago', docs: 18, tone: 'blue' },
-  { id: 'FQ-2026-013', title: 'Project Meridian', type: 'Document analysis', status: 'Active', updated: '1 hour ago', docs: 32, tone: 'green' },
-  { id: 'FQ-2026-011', title: 'Warehouse Access Review', type: 'Timeline analysis', status: 'Evidence pending', updated: 'Yesterday', docs: 9, tone: 'amber' },
+const KEY = 'forensicquery-v1'
+const uid = () => crypto.randomUUID?.() || `fq-${Date.now()}-${Math.random().toString(16).slice(2)}`
+const now = () => new Date().toISOString()
+const initialCases = [
+  { id: 'FQ-2026-014', title: 'Northbridge Data Incident', type: 'Digital forensics', status: 'In review', description: 'Review of a fictional data-access incident and related system records.', createdAt: now(), updatedAt: now() },
+  { id: 'FQ-2026-013', title: 'Project Meridian', type: 'Document analysis', status: 'Active', description: 'Synthetic document review exercise.', createdAt: now(), updatedAt: now() },
+  { id: 'FQ-2026-011', title: 'Warehouse Access Review', type: 'Timeline analysis', status: 'Evidence pending', description: 'Fictional access-log timeline exercise.', createdAt: now(), updatedAt: now() },
 ]
-
-const activity = [
-  { icon: UploadCloud, title: 'Evidence batch uploaded', detail: 'Northbridge Data Incident · 4 files', time: '12 min ago', color: 'blue' },
-  { icon: FileSearch, title: 'AI query completed', detail: 'Project Meridian · 6 source excerpts', time: '38 min ago', color: 'violet' },
-  { icon: ShieldCheck, title: 'Evidence integrity checked', detail: 'Warehouse Access Review · 9 files', time: 'Yesterday', color: 'green' },
-]
-
+function loadStore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null')
+    return saved || { cases: initialCases, evidence: [], activity: [], conversations: [] }
+  } catch { return { cases: initialCases, evidence: [], activity: [], conversations: [] } }
+}
+function saveStore(data) { localStorage.setItem(KEY, JSON.stringify(data)) }
+function stamp() { return new Date().toLocaleString() }
 function App() {
-  const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('forensicquery-theme')
-    return saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-  })
+  const [store, setStore] = useState(loadStore)
+  const [theme, setTheme] = useState(() => localStorage.getItem('forensicquery-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   const [active, setActive] = useState('Overview')
-  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const [modal, setModal] = useState(null)
+  const [editing, setEditing] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [showCreate, setShowCreate] = useState(false)
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('forensicquery-theme', theme)
-  }, [theme])
-
-  const filteredCases = cases.filter(c => `${c.id} ${c.title} ${c.type}`.toLowerCase().includes(search.toLowerCase()))
-
-  return (
-    <div className="app-shell">
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark"><Fingerprint size={23} strokeWidth={1.8} /></div>
-          <div><div className="brand-name">FORENSIC<span>QUERY</span></div><div className="brand-caption">INVESTIGATION INTELLIGENCE</div></div>
-          <button className="icon-btn mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18} /></button>
-        </div>
-        <div className="workspace-switch">
-          <div className="workspace-icon">N</div>
-          <div className="workspace-copy"><strong>Northstar Lab</strong><span>Workspace</span></div>
-          <ChevronDown size={15} className="muted-icon" />
-        </div>
-        <div className="nav-label">WORKSPACE</div>
-        <nav className="nav-list">
-          {navigation.map(item => {
-            const Icon = item.icon
-            return <button key={item.label} className={`nav-item ${active === item.label ? 'active' : ''}`} onClick={() => { setActive(item.label); setMenuOpen(false) }}>
-              <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>{item.badge && <small>{item.badge}</small>}
-            </button>
-          })}
-        </nav>
-        <div className="nav-label tools-label">PREFERENCES</div>
-        <button className={`nav-item ${active === 'Settings' ? 'active' : ''}`} onClick={() => setActive('Settings')}><Settings size={18} /><span>Settings</span></button>
-        <div className="sidebar-bottom">
-          <div className="secure-card"><div className="secure-icon"><LockKeyhole size={16} /></div><div><strong>Secure workspace</strong><span>Demo environment · Synthetic data</span></div><span className="secure-dot" /></div>
-          <div className="profile-row"><div className="avatar">PG</div><div className="profile-copy"><strong>Investigator</strong><span>Demo account</span></div><MoreHorizontal size={18} className="muted-icon" /></div>
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div className="topbar-left"><button className="icon-btn mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20} /></button><div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div></div>
-          <div className="topbar-actions">
-            <div className="environment-pill"><span /> DEMO ENVIRONMENT</div>
-            <button className="icon-btn theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
-            <button className="icon-btn notification-btn" aria-label="Notifications"><Bell size={18} /><i /></button>
-            <div className="top-avatar">PG</div>
-          </div>
-        </header>
-
-        <div className="page-content">
-          <section className="welcome-row">
-            <div><div className="eyebrow"><span className="eyebrow-line" /> INVESTIGATION OVERVIEW</div><h1>Good morning, Investigator.</h1><p className="welcome-sub">A clear view of your active cases, evidence, and recent intelligence.</p></div>
-            <button className="primary-btn" onClick={() => setShowCreate(true)}><Plus size={17} /> New investigation</button>
-          </section>
-
-          <section className="metric-grid">
-            <Metric icon={BriefcaseBusiness} label="Active investigations" value="04" change="+1 this week" trend="up" foot="Across all workspaces" />
-            <Metric icon={Archive} label="Evidence items" value="128" change="+12 this week" trend="up" foot="Files indexed and tracked" />
-            <Metric icon={FileSearch} label="AI queries run" value="36" change="8 today" trend="up" foot="Evidence-linked responses" />
-            <Metric icon={AlertTriangle} label="Items for review" value="07" change="2 need attention" trend="down" foot="Human review recommended" />
-          </section>
-
-          <section className="content-grid">
-            <div className="panel investigations-panel">
-              <div className="panel-heading"><div><div className="section-kicker">CASE MANAGEMENT</div><h2>Recent investigations</h2></div><button className="text-btn" onClick={() => setActive('Investigations')}>View all <ArrowUpRight size={15} /></button></div>
-              <div className="table-toolbar"><div className="search-box"><Search size={16} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search investigations..." /></div><button className="filter-btn"><SlidersHorizontal size={15} /> Filter</button></div>
-              <div className="case-list">
-                {filteredCases.map(c => <div className="case-row" key={c.id}><div className={`case-symbol ${c.tone}`}><FolderOpen size={19} /></div><div className="case-main"><strong>{c.title}</strong><span>{c.id} <i>·</i> {c.type}</span></div><div className="case-docs"><FileText size={14} /> {c.docs} files</div><div className={`status-pill ${c.tone}`}>{c.status}</div><div className="case-updated">{c.updated}</div><button className="row-more" aria-label={`More options for ${c.title}`}><MoreHorizontal size={18} /></button></div>)}
-                {filteredCases.length === 0 && <div className="empty-state">No investigations match that search.</div>}
-              </div>
-              <div className="panel-foot"><span>Showing {filteredCases.length} of 4 investigations</span><button onClick={() => setActive('Investigations')}>Open case directory <ArrowUpRight size={14} /></button></div>
-            </div>
-
-            <div className="panel assistant-panel">
-              <div className="assistant-heading"><div className="assistant-mark"><BookOpen size={19} /></div><div><div className="section-kicker">EVIDENCE-LED AI</div><h2>Investigation assistant</h2></div><span className="online-indicator">READY</span></div>
-              <p className="assistant-copy">Ask questions across your case documents. Every answer is grounded in retrieved evidence and linked to its source.</p>
-              <div className="prompt-label">TRY ASKING</div>
-              <button className="prompt-chip" onClick={() => setActive('AI investigation')}><span>“</span> Find references to the access event <ArrowUpRight size={14} /></button>
-              <button className="prompt-chip" onClick={() => setActive('AI investigation')}><span>“</span> Summarise the latest case updates <ArrowUpRight size={14} /></button>
-              <div className="assistant-divider" />
-              <div className="assistant-note"><ShieldCheck size={16} /><span>Answers include source excerpts and citations. Insufficient evidence is clearly flagged.</span></div>
-              <button className="assistant-cta" onClick={() => setActive('AI investigation')}>Open AI investigation <ArrowUpRight size={15} /></button>
-            </div>
-          </section>
-
-          <section className="panel activity-panel">
-            <div className="panel-heading"><div><div className="section-kicker">WORKSPACE PULSE</div><h2>Recent activity</h2></div><button className="icon-btn subtle-btn" aria-label="Activity options"><MoreHorizontal size={18} /></button></div>
-            <div className="activity-list">{activity.map((a, i) => { const Icon = a.icon; return <div className="activity-row" key={a.title}><div className={`activity-icon ${a.color}`}><Icon size={17} /></div><div className="activity-copy"><strong>{a.title}</strong><span>{a.detail}</span></div><div className="activity-time"><Clock3 size={13} /> {a.time}</div>{i === 0 && <span className="new-tag">NEW</span>}</div> })}</div>
-          </section>
-          <footer className="page-footer"><span>FORENSICQUERY <i>·</i> Evidence first. Clarity always.</span><span><ShieldCheck size={14} /> Fictional demo data only</span></footer>
-        </div>
-      </main>
-      {showCreate && <div className="modal-backdrop" onClick={() => setShowCreate(false)}><div className="modal" onClick={e => e.stopPropagation()}><div className="modal-top"><div><div className="section-kicker">CASE MANAGEMENT</div><h2>New investigation</h2></div><button className="icon-btn" onClick={() => setShowCreate(false)} aria-label="Close"><X size={18} /></button></div><p className="modal-copy">The case creation workflow will be connected to the backend in the next build.</p><label>Investigation name<input placeholder="e.g. Project Northbridge" /></label><label>Investigation reference<input placeholder="FQ-2026-015" /></label><div className="modal-actions"><button className="secondary-btn" onClick={() => setShowCreate(false)}>Cancel</button><button className="primary-btn" onClick={() => setShowCreate(false)}>Save draft <ArrowUpRight size={15} /></button></div></div></div>}
-    </div>
-  )
+  const [question, setQuestion] = useState('')
+  const [chat, setChat] = useState([])
+  const [notice, setNotice] = useState('')
+  useEffect(() => { saveStore(store) }, [store])
+  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('forensicquery-theme', theme) }, [theme])
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 3000); return () => clearTimeout(t) }, [notice])
+  const log = (title, detail) => setStore(s => ({ ...s, activity: [{ id: uid(), title, detail, time: now() }, ...s.activity].slice(0, 30) }))
+  const addCase = (data) => {
+    const item = { ...data, id: editing?.id || `FQ-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`, createdAt: editing?.createdAt || now(), updatedAt: now() }
+    setStore(s => ({ ...s, cases: editing ? s.cases.map(c => c.id === editing.id ? item : c) : [item, ...s.cases] }))
+    log(editing ? 'Investigation updated' : 'Investigation created', item.title); setModal(null); setEditing(null); setNotice(editing ? 'Investigation updated' : 'Investigation created')
+  }
+  const deleteCase = (item) => {
+    if (!confirm(`Delete "${item.title}"? Evidence records linked to this investigation will be retained but unlinked.`)) return
+    setStore(s => ({ ...s, cases: s.cases.filter(c => c.id !== item.id), evidence: s.evidence.map(e => e.caseId === item.id ? { ...e, caseId: '' } : e) }))
+    log('Investigation deleted', item.title); setNotice('Investigation deleted')
+  }
+  const addEvidence = (data) => {
+    const item = { ...data, id: editing?.id || `EV-${String(Date.now()).slice(-8)}`, createdAt: editing?.createdAt || now(), updatedAt: now() }
+    setStore(s => ({ ...s, evidence: editing ? s.evidence.map(e => e.id === editing.id ? item : e) : [item, ...s.evidence] }))
+    log(editing ? 'Evidence record updated' : 'Evidence record added', item.name); setModal(null); setEditing(null); setNotice('Evidence saved')
+  }
+  const removeEvidence = (item) => {
+    if (!confirm(`Remove evidence record "${item.name}"?`)) return
+    setStore(s => ({ ...s, evidence: s.evidence.filter(e => e.id !== item.id) }))
+    log('Evidence record removed', item.name); setNotice('Evidence removed')
+  }
+  const ask = () => {
+    const q = question.trim(); if (!q) return
+    const answer = 'This prototype has no live AI model connected. I can only inspect the evidence records currently stored in this browser. No matching evidence-backed conclusion can be established from the available records. Please review the listed source records and verify any observation independently.'
+    const matches = store.evidence.filter(e => `${e.name} ${e.description} ${e.source}`.toLowerCase().includes(q.toLowerCase().split(' ').filter(w => w.length > 3)[0] || '___')).slice(0, 3)
+    setChat(c => [...c, { role: 'user', text: q }, { role: 'assistant', text: answer, sources: matches }])
+    setQuestion(''); log('AI prototype query submitted', q.slice(0, 70))
+  }
+  const filteredCases = store.cases.filter(c => `${c.id} ${c.title} ${c.type} ${c.status}`.toLowerCase().includes(query.toLowerCase()))
+  const filteredEvidence = store.evidence.filter(e => `${e.id} ${e.name} ${e.type} ${e.source}`.toLowerCase().includes(query.toLowerCase()))
+  const metrics = [{ icon: BriefcaseBusiness, label: 'Investigations', value: store.cases.length }, { icon: Archive, label: 'Evidence records', value: store.evidence.length }, { icon: FileSearch, label: 'AI queries this session', value: chat.filter(m => m.role === 'user').length }, { icon: AlertTriangle, label: 'Unverified records', value: store.evidence.filter(e => e.integrity !== 'Verified').length }]
+  const heading = { Overview: 'Investigation overview', Investigations: 'Investigations', 'Evidence vault': 'Evidence vault', 'AI investigation': 'AI investigation', Analysis: 'Evidence analysis', Reports: 'Investigation reports', Settings: 'Workspace settings' }[active]
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'forensicquery-workspace-export.json'; a.click(); URL.revokeObjectURL(url)
+  }
+  return <div className="app-shell">
+    <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
+      <div className="brand"><div className="brand-mark"><Fingerprint size={23}/></div><div><div className="brand-name">FORENSIC<span>QUERY</span></div><div className="brand-caption">INVESTIGATION INTELLIGENCE</div></div><button className="icon-btn mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
+      <div className="workspace-switch"><div className="workspace-icon">N</div><div className="workspace-copy"><strong>Northstar Lab</strong><span>Local demo workspace</span></div><ChevronDown size={15} className="muted-icon"/></div>
+      <div className="nav-label">WORKSPACE</div><nav className="nav-list">{NAV.map(item => { const Icon = item.icon; return <button key={item.label} className={`nav-item ${active === item.label ? 'active' : ''}`} onClick={() => { setActive(item.label); setQuery(''); setMenuOpen(false) }}><Icon size={18}/><span>{item.label}</span>{item.label === 'Investigations' && <small>{String(store.cases.length).padStart(2,'0')}</small>}</button> })}</nav>
+      <div className="nav-label tools-label">PREFERENCES</div><button className={`nav-item ${active === 'Settings' ? 'active' : ''}`} onClick={() => setActive('Settings')}><Settings size={18}/><span>Settings</span></button>
+      <div className="sidebar-bottom"><div className="secure-card"><div className="secure-icon"><LockKeyhole size={16}/></div><div><strong>Local demo workspace</strong><span>Data stays in this browser</span></div><span className="secure-dot"/></div><div className="profile-row"><div className="avatar">PG</div><div className="profile-copy"><strong>Investigator</strong><span>Demo account</span></div><MoreHorizontal size={18} className="muted-icon"/></div></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span><strong>{active}</strong></div></div><div className="topbar-actions"><div className="environment-pill"><span/> LOCAL DEMO</div><button className="icon-btn theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button><button className="icon-btn" onClick={() => setActive('Settings')} aria-label="Settings"><Bell size={18}/></button><div className="top-avatar">PG</div></div></header>
+      <div className="page-content">
+        <section className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/>{active === 'Overview' ? 'INVESTIGATION OVERVIEW' : 'WORKSPACE MODULE'}</div><h1>{active === 'Overview' ? 'Good morning, Investigator.' : heading}</h1><p className="welcome-sub">{active === 'Overview' ? 'A clear view of your active cases, evidence, and recent intelligence.' : 'Organise fictional case materials and document evidence-led observations.'}</p></div>{['Overview','Investigations'].includes(active) && <button className="primary-btn" onClick={() => { setEditing(null); setModal('case') }}><Plus size={17}/> New investigation</button>}{active === 'Evidence vault' && <button className="primary-btn" onClick={() => { setEditing(null); setModal('evidence') }}><Plus size={17}/> Add evidence</button>}</section>
+        {active === 'Overview' && <>
+          <section className="metric-grid">{metrics.map(m => <Metric key={m.label} {...m}/>)}</section>
+          <section className="content-grid"><div className="panel investigations-panel"><PanelHeading kicker="CASE MANAGEMENT" title="Recent investigations" action="View all" onAction={() => setActive('Investigations')}/><div className="case-list">{store.cases.slice(0,4).map(c => <CaseRow key={c.id} item={c} onOpen={() => {setActive('Investigations');setQuery(c.id)}}/>)}{!store.cases.length && <Empty text="No investigations yet. Create one to get started."/>}</div><div className="panel-foot"><span>{store.cases.length} investigations in this workspace</span><button onClick={() => setActive('Investigations')}>Open case directory <ArrowUpRight size={14}/></button></div></div>
+          <div className="panel assistant-panel"><div className="assistant-heading"><div className="assistant-mark"><BookOpen size={19}/></div><div><div className="section-kicker">EVIDENCE-LED WORKFLOW</div><h2>Investigation assistant</h2></div><span className="online-indicator">DEMO</span></div><p className="assistant-copy">Explore your locally stored evidence records. The assistant is a clearly labelled prototype; no live AI model is connected.</p><div className="prompt-label">TRY ASKING</div><button className="prompt-chip" onClick={() => setActive('AI investigation')}>“ Find evidence mentioning access <ArrowUpRight size={14}/></button><button className="prompt-chip" onClick={() => setActive('AI investigation')}>“ Summarise the evidence register <ArrowUpRight size={14}/></button><div className="assistant-divider"/><div className="assistant-note"><ShieldCheck size={16}/><span>AI output is not a finding. Verify all observations against original materials.</span></div><button className="assistant-cta" onClick={() => setActive('AI investigation')}>Open investigation assistant <ArrowUpRight size={15}/></button></div></section>
+          <section className="panel activity-panel"><PanelHeading kicker="WORKSPACE PULSE" title="Recent activity"/><ActivityList items={store.activity.slice(0,5)}/></section>
+        </>}
+        {active === 'Investigations' && <><div className="toolbar-row"><SearchBox value={query} onChange={setQuery} placeholder="Search investigations..."/><span className="result-count">{filteredCases.length} results</span></div><div className="panel data-panel"><div className="data-table-head"><span>INVESTIGATION</span><span>TYPE</span><span>STATUS</span><span>UPDATED</span><span>ACTIONS</span></div>{filteredCases.map(c => <div className="data-row" key={c.id}><div><strong>{c.title}</strong><small>{c.id} · {c.description}</small></div><span>{c.type}</span><span><Status value={c.status}/></span><span>{new Date(c.updatedAt).toLocaleDateString()}</span><div className="row-actions"><button className="icon-btn" title="Edit" onClick={() => {setEditing(c);setModal('case')}}><Pencil size={15}/></button><button className="icon-btn danger" title="Delete" onClick={() => deleteCase(c)}><Trash2 size={15}/></button></div></div>)}{!filteredCases.length && <Empty text="No matching investigations. Create a new investigation to begin."/>}</div></>}
+        {active === 'Evidence vault' && <><div className="toolbar-row"><SearchBox value={query} onChange={setQuery} placeholder="Search evidence records..."/><span className="result-count">{filteredEvidence.length} records</span></div><div className="panel data-panel"><div className="data-table-head evidence-head"><span>EVIDENCE ITEM</span><span>TYPE</span><span>INVESTIGATION</span><span>INTEGRITY</span><span>ACTIONS</span></div>{filteredEvidence.map(e => <div className="data-row evidence-row" key={e.id}><div><strong>{e.name}</strong><small>{e.id} · {e.source || 'Source not specified'}</small></div><span>{e.type}</span><span>{store.cases.find(c => c.id === e.caseId)?.title || 'Unlinked'}</span><span><Status value={e.integrity}/></span><div className="row-actions"><button className="icon-btn" title="Edit" onClick={() => {setEditing(e);setModal('evidence')}}><Pencil size={15}/></button><button className="icon-btn danger" title="Delete" onClick={() => removeEvidence(e)}><Trash2 size={15}/></button></div></div>)}{!filteredEvidence.length && <Empty text="No evidence records yet. Add a record or upload a file to begin."/>}</div><p className="safety-hint"><ShieldCheck size={15}/> Uploaded files are stored only in this browser session's metadata register. This prototype does not upload files to a server or verify file integrity.</p></>}
+        {active === 'AI investigation' && <div className="panel chat-panel"><div className="chat-intro"><div className="assistant-mark"><Sparkles size={20}/></div><div><h2>Evidence question workspace</h2><p>Ask about records in this browser. Prototype responses are not generated by a live AI model.</p></div></div><div className="chat-messages">{!chat.length && <Empty text="Start with a question about your evidence register. Example: Which records mention access?"/>}{chat.map((m,i) => <div className={`chat-message ${m.role}`} key={i}><div className="chat-role">{m.role === 'user' ? 'YOU' : 'DEMO ASSISTANT'}</div><p>{m.text}</p>{m.sources?.length > 0 && <div className="source-list"><strong>Potentially related records — verify manually</strong>{m.sources.map(s => <div key={s.id}><FileText size={14}/>{s.name} <small>{s.id}</small></div>)}</div>}</div>)}</div><form className="chat-compose" onSubmit={e => {e.preventDefault();ask()}}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask a question about your evidence records..."/><button className="primary-btn" type="submit"><Send size={15}/> Ask</button></form><p className="safety-hint"><AlertTriangle size={15}/> No real AI inference, automatic conclusions, or validated citations are provided in this demo.</p></div>}
+        {active === 'Analysis' && <><section className="metric-grid">{[{icon:FolderOpen,label:'Investigations',value:store.cases.length},{icon:Archive,label:'Evidence records',value:store.evidence.length},{icon:ShieldCheck,label:'Marked verified',value:store.evidence.filter(e=>e.integrity==='Verified').length},{icon:AlertTriangle,label:'Needs review',value:store.evidence.filter(e=>e.integrity!=='Verified').length}].map(m=><Metric key={m.label} {...m}/>)}</section><div className="panel analysis-panel"><PanelHeading kicker="RECORD BREAKDOWN" title="Evidence by category"/>{['Document','Image','Log','Audio','Video','Other'].map(type=>{const n=store.evidence.filter(e=>e.type===type).length;return <div className="bar-row" key={type}><span>{type}</span><div className="bar-track"><i style={{width:`${store.evidence.length ? n/store.evidence.length*100 : 0}%`}}/></div><strong>{n}</strong></div>})}<div className="analysis-disclaimer"><AlertTriangle size={17}/><span>These are descriptive counts only. They do not establish authenticity, relevance, causation, or responsibility. A qualified human reviewer must assess original materials.</span></div></div></>}
+        {active === 'Reports' && <div className="panel report-panel"><div className="report-toolbar"><div><div className="section-kicker">REPORT BUILDER</div><h2>Workspace evidence register</h2><p>Generated from locally stored demo records.</p></div><button className="primary-btn" onClick={() => window.print()}><Download size={15}/> Print / Save PDF</button></div><div className="report-document"><div className="report-brand">FORENSICQUERY <span>· INVESTIGATION INTELLIGENCE</span></div><h1>Investigation Register Report</h1><p className="report-date">Generated {stamp()} · Fictional demo workspace</p><h3>Summary</h3><p>This report lists investigation and evidence metadata stored in this browser. It does not authenticate source files or make forensic findings.</p><h3>Investigations ({store.cases.length})</h3>{store.cases.map(c=><div className="report-item" key={c.id}><strong>{c.id} — {c.title}</strong><p>{c.type} · {c.status}</p><p>{c.description}</p></div>)}<h3>Evidence register ({store.evidence.length})</h3>{store.evidence.map(e=><div className="report-item" key={e.id}><strong>{e.id} — {e.name}</strong><p>Type: {e.type} · Integrity label: {e.integrity}</p><p>Source: {e.source || 'Not specified'} · Description: {e.description || 'Not provided'}</p></div>)}{!store.cases.length&&!store.evidence.length&&<Empty text="No records available to include in the report."/>}<p className="report-warning">LIMITATION: Demo metadata only. No conclusions about guilt, innocence, or real-world events should be drawn from this report.</p></div></div>}
+        {active === 'Settings' && <div className="settings-grid"><div className="panel setting-card"><div className="setting-icon"><Sun size={19}/></div><h2>Appearance</h2><p>Choose the workspace colour theme.</p><div className="setting-actions"><button className={`secondary-btn ${theme==='light'?'selected':''}`} onClick={()=>setTheme('light')}>Light theme</button><button className={`secondary-btn ${theme==='dark'?'selected':''}`} onClick={()=>setTheme('dark')}>Dark theme</button></div></div><div className="panel setting-card"><div className="setting-icon"><ArrowDownToLine size={19}/></div><h2>Export workspace</h2><p>Download investigations, evidence metadata and activity as JSON.</p><button className="secondary-btn" onClick={exportData}>Export data <Download size={14}/></button></div><div className="panel setting-card"><div className="setting-icon"><AlertTriangle size={19}/></div><h2>Reset demo data</h2><p>Restore sample investigations and permanently clear local evidence records.</p><button className="secondary-btn danger-btn" onClick={()=>{if(confirm('Reset all FORENSICQUERY local demo data?')){setStore({cases:initialCases,evidence:[],activity:[],conversations:[]});setChat([]);setNotice('Demo data reset')}}}>Reset workspace</button></div><div className="panel setting-card"><div className="setting-icon"><ShieldCheck size={19}/></div><h2>About this prototype</h2><p>FORENSICQUERY is a fictional-case investigation workspace. Data is stored in browser localStorage. No backend or live AI integration is active.</p></div></div>}
+        <footer className="page-footer"><span>FORENSICQUERY <i>·</i> Evidence first. Clarity always.</span><span><ShieldCheck size={14}/> Fictional demo data only</span></footer>
+      </div>
+    </main>
+    {modal && <Modal title={modal==='case'?(editing?'Edit investigation':'New investigation'):(editing?'Edit evidence record':'Add evidence record')} onClose={()=>{setModal(null);setEditing(null)}}><RecordForm type={modal} initial={editing} cases={store.cases} onSave={modal==='case'?addCase:addEvidence} onFile={file=>setNotice(`Selected ${file.name}; file bytes are not uploaded in this local prototype.`)}/></Modal>}
+    {notice && <div className="toast"><Check size={16}/>{notice}</div>}
+  </div>
 }
-
-function Metric({ icon: Icon, label, value, change, trend, foot }) {
-  return <div className="metric-card"><div className="metric-top"><div className="metric-icon"><Icon size={18} /></div><span className="metric-context">THIS WORKSPACE</span></div><div className="metric-label">{label}</div><div className="metric-value-row"><strong>{value}</strong><span className={`metric-change ${trend}`}><ArrowUpRight size={13} /> {change}</span></div><div className="metric-foot">{foot}</div></div>
-}
-
+function Metric({icon:Icon,label,value}){return <div className="metric-card"><div className="metric-top"><div className="metric-icon"><Icon size={18}/></div><span className="metric-context">WORKSPACE TOTAL</span></div><div className="metric-label">{label}</div><div className="metric-value-row"><strong>{String(value).padStart(2,'0')}</strong></div><div className="metric-foot">Current local records</div></div>}
+function PanelHeading({kicker,title,action,onAction}){return <div className="panel-heading"><div><div className="section-kicker">{kicker}</div><h2>{title}</h2></div>{action&&<button className="text-btn" onClick={onAction}>{action} <ArrowUpRight size={15}/></button>}</div>}
+function CaseRow({item,onOpen}){return <button className="case-row case-row-button" onClick={onOpen}><div className="case-symbol blue"><FolderOpen size={19}/></div><div className="case-main"><strong>{item.title}</strong><span>{item.id} <i>·</i> {item.type}</span></div><Status value={item.status}/><ArrowUpRight size={15}/></button>}
+function Status({value}){const tone=/active|verified|complete/i.test(value)?'green':/review|pending|unverified/i.test(value)?'amber':'blue';return <span className={`status-pill ${tone}`}>{value}</span>}
+function Empty({text}){return <div className="empty-state"><FolderOpen size={23}/><span>{text}</span></div>}
+function ActivityList({items}){return <div className="activity-list">{items.map(a=><div className="activity-row" key={a.id}><div className="activity-icon blue"><Clock3 size={16}/></div><div className="activity-copy"><strong>{a.title}</strong><span>{a.detail}</span></div><div className="activity-time">{new Date(a.time).toLocaleString()}</div></div>)}{!items.length&&<Empty text="No activity recorded yet."/>}</div>}
+function SearchBox({value,onChange,placeholder}){return <div className="search-box"><Search size={16}/><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div>}
+function Modal({title,onClose,children}){return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal record-modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-top"><div><div className="section-kicker">WORKSPACE RECORD</div><h2>{title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18}/></button></div>{children}</div></div>}
+function RecordForm({type,initial,cases,onSave,onFile}){const [form,setForm]=useState(initial||{title:'',type:type==='case'?'Digital forensics':'Document',status:'Active',description:'',name:'',source:'',integrity:'Unverified',caseId:''});const set=(k,v)=>setForm(f=>({...f,[k]:v}));return <form onSubmit={e=>{e.preventDefault();onSave(type==='case'?{title:form.title.trim(),type:form.type,status:form.status,description:form.description.trim()}:{name:form.name.trim(),type:form.type,source:form.source.trim(),description:form.description.trim(),integrity:form.integrity,caseId:form.caseId})}}>{type==='case'?<><label>Investigation name<input required maxLength="100" value={form.title} onChange={e=>set('title',e.target.value)} placeholder="e.g. Project Northbridge"/></label><label>Category<select value={form.type} onChange={e=>set('type',e.target.value)}>{['Digital forensics','Document analysis','Timeline analysis','Incident review','Other'].map(v=><option key={v}>{v}</option>)}</select></label><label>Status<select value={form.status} onChange={e=>set('status',e.target.value)}>{['Active','In review','Evidence pending','Closed'].map(v=><option key={v}>{v}</option>)}</select></label><label>Description<textarea value={form.description} onChange={e=>set('description',e.target.value)} rows="3" maxLength="600"/></label></>:<><label>Evidence name<input required maxLength="120" value={form.name} onChange={e=>set('name',e.target.value)} placeholder="e.g. Access log extract"/></label><label>Evidence type<select value={form.type} onChange={e=>set('type',e.target.value)}>{['Document','Image','Log','Audio','Video','Other'].map(v=><option key={v}>{v}</option>)}</select></label><label>Related investigation<select value={form.caseId} onChange={e=>set('caseId',e.target.value)}><option value="">Unlinked</option>{cases.map(c=><option value={c.id} key={c.id}>{c.id} — {c.title}</option>)}</select></label><label>Source / origin<input value={form.source} onChange={e=>set('source',e.target.value)} maxLength="200" placeholder="Describe where this item came from"/></label><label>Integrity review label<select value={form.integrity} onChange={e=>set('integrity',e.target.value)}><option>Unverified</option><option>Pending review</option><option>Verified</option></select></label><label>Description<textarea value={form.description} onChange={e=>set('description',e.target.value)} rows="3" maxLength="600"/></label><label>Choose a file (metadata only)<input type="file" onChange={e=>e.target.files?.[0]&&onFile(e.target.files[0])}/><small>File contents are not uploaded or stored in this prototype.</small></label></>}<div className="modal-actions"><button type="button" className="secondary-btn" onClick={()=>history.length?document.activeElement.blur():null}>Review fields</button><button className="primary-btn" type="submit"><Check size={15}/> Save record</button></div></form>}
 export default App

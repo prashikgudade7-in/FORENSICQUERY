@@ -33,3 +33,21 @@ The Vite server binds to `127.0.0.1:5173` and does not expose itself to the loca
 
 ## Planned modules
 Dashboard · Investigations · Evidence Vault · AI Investigation · Analysis · Timeline · Reports · Settings
+
+## Backend API foundation
+
+The Vercel serverless API lives in `frontend/api/`:
+- `GET /api/health` reports API availability and whether Supabase environment variables are configured.
+- `GET/POST /api/investigations` reads and creates authenticated investigations.
+- `GET/POST /api/evidence` reads and registers evidence metadata, including an optional SHA-256 digest.
+- API requests validate Supabase access tokens with Supabase Auth and use the caller's token for PostgREST requests. Row Level Security remains the database authorization boundary.
+
+### Backend environment variables
+
+Configure these in the Vercel project settings (server-side environment only):
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+
+Never add a service-role key to frontend or public environment variables. The API is not fully connected until a dedicated FORENSICQUERY Supabase project is provisioned, the migration in `frontend/supabase/migrations/` is applied, and a frontend authentication flow supplies valid Supabase access tokens.
+
+The database schema uses owner-scoped RLS policies. Evidence audit events have no update/delete policies, but this is not a tamper-proof legal chain of custody: project administrators can still alter database records. File bytes are not yet uploaded to object storage.

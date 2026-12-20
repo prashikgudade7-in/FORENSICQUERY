@@ -29,3 +29,60 @@
 .observation-row code{float:right;color:var(--muted);font-size:10px}
 .observation-row p{font-size:11px;line-height:1.6;margin:8px 0 0;overflow-wrap:anywhere}
 .analysis-empty{font-size:11px;color:var(--muted)}
+
+
+/* Final responsive, navigation and accessibility refinements */
+html,body,#root{width:100%;min-height:100%;overflow-x:clip}
+.app-shell{width:100%;overflow-x:clip}
+.main-area{min-width:0}
+.page-content,.panel,.metric-card,.data-row,.data-row>div{min-width:0}
+.brand-home{display:flex;align-items:center;gap:11px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.brand-home>span:last-child{display:grid;gap:3px}
+.brand-name,.brand-caption{display:block}
+.brand-home:focus-visible,.icon-btn:focus-visible,.nav-item:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
+.sidebar-backdrop{display:none}
+.toast{max-width:min(420px,calc(100vw - 28px));overflow-wrap:anywhere}
+.form-error:empty{display:none}
+.data-row small,.analysis-evidence-title span,.report-item p,.welcome-sub{overflow-wrap:anywhere}
+img,svg,video,canvas{max-width:100%}
+@media(max-width:760px){
+  .sidebar{z-index:16;width:min(292px,86vw);height:100dvh;overflow-y:auto}
+  .sidebar.sidebar-open{transform:translateX(0)}
+  .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:15;border:0;background:rgba(4,10,20,.58);cursor:pointer}
+  .main-area{width:100%;margin-left:0}
+  .topbar{gap:8px}
+  .topbar-actions{flex-shrink:0}
+  .page-content{width:100%;padding-left:clamp(12px,4vw,20px);padding-right:clamp(12px,4vw,20px)}
+  .welcome-row>div{min-width:0;width:100%}
+  .welcome-row .primary-btn{max-width:100%}
+  .panel{width:100%;min-width:0}
+  .toolbar-row{width:100%;min-width:0}
+  .toolbar-row .search-box{min-width:0}
+  .data-panel{overflow:hidden}
+  .data-row,.evidence-row{grid-template-columns:minmax(0,1fr) auto}
+  .chat-compose{width:100%;min-width:0}
+  .chat-compose input{min-width:0;width:100%}
+  .report-document{width:100%;min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:480px){
+  .topbar{padding-inline:10px}
+  .breadcrumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar-actions{gap:4px}
+  .top-avatar{display:none}
+  .page-content{padding-top:18px}
+  .welcome-row h1{font-size:clamp(19px,6vw,23px);overflow-wrap:anywhere}
+  .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metric-card{min-width:0}
+  .metric-value-row>strong{font-size:20px}
+  .panel-foot{align-items:flex-start;flex-direction:column;gap:9px}
+  .activity-row{align-items:flex-start;flex-wrap:wrap}
+  .activity-copy{min-width:0}
+  .activity-time{margin-left:41px}
+  .bar-row{grid-template-columns:70px minmax(0,1fr) 24px;gap:8px}
+  .modal-backdrop{padding:10px}
+  .modal{max-height:calc(100dvh - 20px);overflow:auto;padding:16px}
+  .modal-actions{flex-wrap:wrap}
+  .modal-actions button{flex:1;justify-content:center}
+  .page-footer{align-items:flex-start;flex-direction:column}
+  .page-footer span:last-child{margin-left:0}
+}

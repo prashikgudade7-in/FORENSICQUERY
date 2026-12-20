@@ -45,7 +45,7 @@ function analyseEvidenceText(text = '') {
     { label: 'Warning wording', pattern: /\bwarning\b|\bdeprecated\b/i, severity: 'Informational' },
     { label: 'Successful authentication wording', pattern: /login successful|successful login|authenticated successfully|authentication succeeded/i, severity: 'Informational' },
   ]
-  return text.split(/\\r?\\n/).map((line, index) => ({ line: index + 1, text: line.trim().slice(0, 500), matches: rules.filter(rule => rule.pattern.test(line)).map(rule => ({ label: rule.label, severity: rule.severity })) })).filter(row => row.matches.length && row.text)
+  return text.split(/\r?\n/).map((line, index) => ({ line: index + 1, text: line.trim().slice(0, 500), matches: rules.filter(rule => rule.pattern.test(line)).map(rule => ({ label: rule.label, severity: rule.severity })) })).filter(row => row.matches.length && row.text)
 }
 function formatBytes(bytes = 0) {
   if (bytes < 1024) return `${bytes} B`

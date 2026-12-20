@@ -11,7 +11,8 @@ create table if not exists public.investigations (
   status text not null default 'Active' check (status in ('Active','In review','Evidence pending','Closed')),
   description text not null default '' check (char_length(description) <= 1000),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id, owner_id)
 );
 
 create table if not exists public.evidence_records (
@@ -30,7 +31,7 @@ create table if not exists public.evidence_records (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint evidence_investigation_owner_fk foreign key (investigation_id, owner_id)
-    references public.investigations(id, owner_id) on delete set null
+    references public.investigations(id, owner_id) on delete restrict
 );
 
 create unique index if not exists investigations_id_owner_unique on public.investigations(id, owner_id);

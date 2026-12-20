@@ -63,7 +63,7 @@ function App() {
   useEffect(() => { saveStore(store) }, [store])
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('forensicquery-theme', theme) }, [theme])
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 3500); return () => clearTimeout(t) }, [notice])
-  useEffect(() => { document.title = `${heading || 'Workspace'} | FORENSICQUERY` }, [heading])
+  useEffect(() => { const titles = { Overview: 'Investigation overview', Investigations: 'Investigations', 'Evidence vault': 'Evidence vault', 'AI investigation': 'AI investigation', Analysis: 'Evidence analysis', Reports: 'Investigation reports', Settings: 'Workspace settings' }; document.title = `${titles[active] || 'Workspace'} | FORENSICQUERY` }, [active])
   useEffect(() => {
     if (!menuOpen) return
     const closeOnEscape = event => { if (event.key === 'Escape') setMenuOpen(false) }

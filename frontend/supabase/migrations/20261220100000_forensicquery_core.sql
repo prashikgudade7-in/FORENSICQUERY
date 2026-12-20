@@ -76,7 +76,13 @@ create policy "Owners can create evidence" on public.evidence_records
   );
 create policy "Owners can update evidence" on public.evidence_records
   for update to authenticated using ((select auth.uid()) = owner_id)
-  with check ((select auth.uid()) = owner_id);
+  with check (
+    (select auth.uid()) = owner_id and
+    (investigation_id is null or exists (
+      select 1 from public.investigations i
+      where i.id = investigation_id and i.owner_id = (select auth.uid())
+    ))
+  );
 create policy "Owners can delete evidence" on public.evidence_records
   for delete to authenticated using ((select auth.uid()) = owner_id);
 

@@ -67,8 +67,8 @@ The connected project is `forensicquery-frontend` under the Hobby team.
 
 - Framework: Vite.
 - Project Node setting: 22.x; the repository declares Node 26.x, which Vercel selected from the package engine declaration during the inspected build.
-- Default function region: `iad1`.
-- Supabase project region: `ap-south-1`; the function region is geographically distant and should be aligned to a supported nearby region after checking plan availability.
+- Existing project default function region: `iad1`.
+- Supabase project region: `ap-south-1`. The feature branch now sets `regions: ["bom1"]` in `frontend/vercel.json`, aligning the next deployment's serverless function with Mumbai. The existing Production deployment remains on its earlier region until redeployed.
 - Environment variable names included `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 - `APP_ORIGIN` was initially absent and has since been configured for Production as `https://forensicquery-frontend.vercel.app`. Preview requests use Vercel's deployment-specific `VERCEL_URL`; development uses the local origin.
 - Legacy `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` entries were also present; the current application uses server-side Supabase variables and should not need those browser-build variables.

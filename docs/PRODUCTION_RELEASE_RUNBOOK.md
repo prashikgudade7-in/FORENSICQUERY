@@ -149,14 +149,14 @@ Use at least two separate test accounts (Account A and Account B).
 
 ## 8. Current product limitations that block a full forensic production claim
 
-- OCR and scanned-PDF/image extraction are not implemented.
-- PDF text extraction is not implemented.
+- OCR integration is implemented through optional OCR.space for verified PDF/JPEG/PNG/WebP files up to 1 MiB, but the provider key, provider privacy review, live migration and deployed end-to-end test remain outstanding.
+- Native PDF text extraction is best-effort and does not support every PDF object stream, encryption or compression variant; scanned PDFs require OCR.
 - Malware scanning and quarantine are not implemented.
 - Large/resumable uploads are not implemented; the cap is 6 MiB.
 - Current contradiction analysis is heuristic and produces candidates, not validated findings.
 - Timeline extraction recognizes a limited set of timestamp formats.
 - AI answers are not independently verified and must be checked against original evidence.
-- Audit events are owner-scoped and append-only through normal application permissions, but are not a tamper-proof forensic ledger.
+- A per-owner SHA-256 event chain and immutable evidence-event trigger are implemented in code/migration, but are not active in the connected project until the root custody migration is applied and verified. Even then, this is not a tamper-proof forensic ledger or trusted timestamp.
 - Live Supabase end-to-end, two-account BOLA, backup/restore, and production-domain tests have not been completed.
 
 Do not market the product as a certified forensic platform, evidentiary authority, or legally validated chain-of-custody system until those gaps are addressed and independently reviewed.

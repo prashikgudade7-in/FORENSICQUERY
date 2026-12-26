@@ -37,3 +37,13 @@ export async function databaseRequest(auth, table, { method='GET', query='', bod
 }
 export function safeError(error) { const status=error?.status||500; return {error:status>=500?'The request could not be completed.':(error?.message||'Request rejected.')} }
 export function methodNotAllowed(res,allowed){res.setHeader('Allow',allowed.join(', '));return reply(res,405,{error:'Method not allowed.'})}
+
+export async function consumeRateLimit(auth, routeKey) {
+  const response = await fetch(`${auth.url}/rest/v1/rpc/consume_api_rate_limit`, {
+    method: 'POST',
+    headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_route_key: routeKey }),
+  })
+  if (!response.ok) throw Object.assign(new Error('Rate-limit service unavailable.'), { status: 503 })
+  return (await response.json()) === true
+}

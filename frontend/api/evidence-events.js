@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     }
     // RLS restricts this query to the authenticated user's own audit events.
     const events = await databaseRequest(auth, 'evidence_events', {
-      query: 'select=id,evidence_id,actor_id,event_type,details,created_at&order=created_at.desc&limit=100',
+      query: 'select=id,evidence_id,actor_id,event_type,details,created_at,chain_sequence,previous_event_hash,event_hash&order=created_at.desc&limit=100',
     })
     return reply(res, 200, { events: events || [] })
   } catch (error) {

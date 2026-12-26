@@ -79,3 +79,5 @@ export async function verifyEvidenceIntegrity(id){return request('/api/evidence-
 export async function getMfaStatus(){return request('/api/mfa')}
 export async function mfaAction(action,payload={}){return request('/api/mfa','POST',{action,...payload})}
 export async function removeMfaFactor(factorId){return request('/api/mfa','DELETE',{action:'unenroll',factorId})}
+
+export async function verifyEvidenceChain(){return request('/api/evidence-chain-verify','POST',{})}

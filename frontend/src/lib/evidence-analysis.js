@@ -10,8 +10,13 @@ const CONFLICT_RULES = [
   { key:'account-state', label:'Account state', positive:/\b(account enabled|account active|user enabled)\b/i, negative:/\b(account disabled|account inactive|user disabled)\b/i },
   { key:'connection', label:'Connection outcome', positive:/\b(connection established|connected successfully)\b/i, negative:/\b(connection refused|connection failed|unable to connect)\b/i },
 ]
-function validDate(date) {
-  return date instanceof Date && Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 2000 && date.getUTCFullYear() <= 2099
+function validDate(date, match) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || date.getUTCFullYear() < 2000 || date.getUTCFullYear() > 2099) return false
+  let year, month, day
+  if (/^20\\d{2}-/.test(match[0])) { year = Number(match[1]); month = Number(match[2]); day = Number(match[3]) }
+  else if (match[0].includes('/')) { day = Number(match[1]); month = Number(match[2]); year = Number(match[3]) }
+  else { day = Number(match[1]); month = new Date(Date.parse(match[2] + ' 1, 2000')).getMonth() + 1; year = Number(match[3]) }
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day
 }
 function datesInLine(line) {
   const found = []
@@ -20,7 +25,7 @@ function datesInLine(line) {
     let match
     while ((match = pattern.regex.exec(line)) !== null) {
       const date = pattern.build(match)
-      if (validDate(date)) found.push({ date: date.toISOString().slice(0, 10), index: match.index, length: match[0].length })
+      if (validDate(date, match)) found.push({ date: date.toISOString().slice(0, 10), index: match.index, length: match[0].length })
     }
   }
   return found.sort((a, b) => a.index - b.index)

@@ -43,7 +43,7 @@ export default async function handler(req, res) {
           query: `select=id&investigation_id=eq.${input.id}&limit=1`,
         })
         if (linkedEvidence?.length) {
-          return reply(res, 409, { error: 'This investigation still has linked evidence records, including archived records. Reassign or remove every linked record before deleting the investigation.' })
+          return reply(res, 409, { error: 'This investigation still has linked evidence records, including archived records. Reassign or unlink every linked evidence record before deleting the investigation.' })
         }
         await databaseRequest(auth, 'investigations', { method: 'DELETE', query: `id=eq.${input.id}`, prefer: 'return=minimal' })
         const auditRecorded = await recordInvestigationEvent(auth, null, 'deleted', { target_investigation_id: input.id })

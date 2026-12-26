@@ -23,7 +23,7 @@ const mapInvestigation = row => ({
 const mapEvidence = row => ({
   id: row.id, caseId: row.investigation_id || '', name: row.name,
   type: row.evidence_type, source: row.source || '', description: row.description || '',
-  integrity: row.integrity_label || 'Unverified', createdAt: row.created_at, updatedAt: row.updated_at,
+  integrity: row.integrity_label || 'Unverified', uploadStatus: row.upload_status || 'metadata_only', createdAt: row.created_at, updatedAt: row.updated_at,
   file: row.file_name ? { name: row.file_name, size: row.file_size || 0, type: row.mime_type || '', sha256: row.sha256 || '', hashedAt: row.created_at } : null,
 })
 
@@ -50,3 +50,19 @@ export async function saveEvidence(data, id) {
   return mapEvidence(result.evidence)
 }
 export async function archiveEvidence(id) { return request('/api/evidence', 'DELETE', { id }) }
+
+export async function createEvidenceUpload(data) {
+  return request('/api/evidence/upload-intent', 'POST', {
+    name: data.name, evidence_type: data.type, investigation_id: data.caseId || null,
+    source: data.source, description: data.description,
+    file_name: data.file.name, file_size: data.file.size, mime_type: data.file.type,
+  })
+}
+export async function finalizeEvidenceUpload(id) {
+  const result = await request('/api/evidence/finalize', 'POST', { id })
+  if (!result.evidence) throw new Error('The uploaded file could not be verified.')
+  return mapEvidence(result.evidence)
+}
+export async function getEvidenceDownload(id) {
+  return request('/api/evidence/download', 'POST', { id })
+}

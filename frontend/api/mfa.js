@@ -36,9 +36,12 @@ export default async function handler(req, res) {
       const challengeId = String(req.body?.challengeId || '')
       const code = String(req.body?.code || '').replace(/\s/g, '')
       if (!/^[0-9a-zA-Z-]{6,12}$/.test(code) || !challengeId) return reply(res, 400, { error: 'Enter the current authenticator code.' })
-      const data = await authCall(auth, `factors/${encodeURIComponent(factorId)}/verify`, 'POST', { challenge_id: challengeId, code })
-      const assurance = await authCall(auth, 'aal')
-      return reply(res, 200, { verified: true, currentLevel: assurance.currentLevel || 'aal1', nextLevel: assurance.nextLevel || 'aal1', factor: data })
+      const verified = await authCall(auth, `factors/${encodeURIComponent(factorId)}/verify`, 'POST', { challenge_id: challengeId, code })
+      const session = verified.access_token && verified.refresh_token ? verified : await refreshAfterMfa(auth)
+      setSession(res, session)
+      const assurance = await authCall({ ...auth, token: session.access_token }, 'aal')
+      if (assurance.currentLevel !== 'aal2') throw Object.assign(new Error('The authenticator did not upgrade this session to AAL2.'), { status: 403 })
+      return reply(res, 200, { verified: true, currentLevel: assurance.currentLevel, nextLevel: assurance.nextLevel || 'aal2' })
     }
     if (action === 'unenroll' && req.method === 'DELETE') {
       await authCall(auth, `factors/${encodeURIComponent(factorId)}`, 'DELETE')

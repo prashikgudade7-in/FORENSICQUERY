@@ -72,3 +72,20 @@ test('concurrent workspace requests share one session refresh and retry once', a
     assert.deepEqual(result.activity, [])
   } finally { globalThis.fetch = oldFetch }
 })
+
+
+test('clears a stale access cookie when no refresh token is available', async () => {
+  const oldFetch = globalThis.fetch
+  globalThis.fetch = async url => {
+    if (String(url).includes('/auth/v1/user')) return json({ message: 'expired' }, 401)
+    throw new Error('No refresh token should be used.')
+  }
+  try {
+    const req = { method: 'GET', headers: { cookie: 'fq_access=expired-access' } }
+    const res = response()
+    await sessionHandler(req, res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.body.user, null)
+    assert.match(res.headers['Set-Cookie'].join(';'), /fq_access=;.*Max-Age=0/)
+  } finally { globalThis.fetch = oldFetch }
+})

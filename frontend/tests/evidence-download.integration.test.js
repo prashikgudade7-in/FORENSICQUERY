@@ -2,13 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 process.env.NODE_ENV = 'test'
+process.env.APP_ORIGIN = 'http://localhost:5173'
 process.env.SUPABASE_URL = 'https://project.example.test'
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
 const { default: handler } = await import('../api/evidence/download.js')
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const EVIDENCE_ID = '22222222-2222-4222-8222-222222222222'
 const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
-function request() { const body = { id: EVIDENCE_ID }; return { method: 'POST', headers: { cookie: `fq_access=${token}`, 'content-length': String(JSON.stringify(body).length) }, body } }
+const csrf = 'b'.repeat(64)
+function request() { const body = { id: EVIDENCE_ID }; return { method: 'POST', headers: { origin: 'http://localhost:5173', cookie: `fq_access=${token}; fq_csrf=${csrf}`, 'x-csrf-token': csrf, 'content-length': String(JSON.stringify(body).length) }, body } }
 function response() { return { statusCode: 200, headers: {}, setHeader(k,v){this.headers[k]=v}, status(c){this.statusCode=c;return this}, json(body){this.body=body;return this} } }
 const json = value => new Response(JSON.stringify(value), { status: 200 })
 

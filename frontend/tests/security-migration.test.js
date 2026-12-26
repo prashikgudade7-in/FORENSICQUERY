@@ -48,3 +48,14 @@ test('storage ownership survives evidence reassignment between investigations', 
     assert.doesNotMatch(sql, /coalesce\(e\.investigation_id::text, 'unlinked'\) = \(storage\.foldername\(name\)\)\[2\]/)
   }
 })
+
+
+test('evidence Storage policies bind access to the exact registered object path and lifecycle', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
+  assert.match(sql, /e\.storage_path = name/)
+  assert.match(sql, /e\.upload_status = 'upload_pending'/)
+  assert.match(sql, /e\.archived_at is null/)
+  assert.match(sql, /e\.upload_status in \('upload_pending','verified'\)/)
+  assert.match(sql, /drop policy if exists "forensic_evidence_read_own"/)
+  assert.match(sql, /drop policy if exists "forensic_evidence_upload_own"/)
+})

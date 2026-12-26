@@ -29,3 +29,19 @@
 .observation-row code{float:right;color:var(--muted);font-size:10px}
 .observation-row p{font-size:11px;line-height:1.6;margin:8px 0 0;overflow-wrap:anywhere}
 .analysis-empty{font-size:11px;color:var(--muted)}
+
+
+/* Agent execution trace */
+.agent-trace{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-muted,rgba(120,130,150,.06))}
+.agent-trace>strong{display:block;margin-bottom:9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.trace-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)}
+.trace-row>span{font:600 11px ui-monospace,monospace;color:var(--muted)}
+.trace-row>div{display:grid;gap:2px;flex:1;min-width:0}
+.trace-row b{font-size:12px;text-transform:capitalize}
+.trace-row small{font-size:11px;color:var(--muted)}
+.trace-row>svg{color:#16a36a;flex:none}
+.agent-working{display:flex;align-items:center;gap:10px;color:var(--muted)}
+.agent-working span{width:8px;height:8px;border-radius:50%;background:currentColor;animation:fq-pulse 1s ease-in-out infinite}
+@keyframes fq-pulse{50%{opacity:.25;transform:scale(.75)}}
+.chat-compose button:disabled{opacity:.55;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.agent-working span{animation:none}}

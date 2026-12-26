@@ -1,3 +1,4 @@
+import { formatOcrResults } from './_lib/ocr.js'
 import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
 const MAX_BYTES = 25 * 1024 * 1024
@@ -30,11 +31,7 @@ async function runOcr(buffer, mime, fileName) {
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || data.IsErroredOnProcessing) throw Object.assign(new Error('The OCR provider could not process this document.'), { status: response.status >= 500 ? 503 : 422 })
-  const pages = (data.ParsedResults || []).map((page, index) => {
-    const pageText = String(page.ParsedText || '').trim()
-    return pageText ? (mime === 'application/pdf' ? `[Page ${index + 1}]\n${pageText}` : pageText) : ''
-  }).filter(Boolean)
-  return { text: pages.join('\n\n').slice(0, MAX_TEXT), method: 'ocr-space-engine-2', pageCount: (data.ParsedResults || []).length }
+  return { ...formatOcrResults(data.ParsedResults || [], mime, MAX_TEXT), method: 'ocr-space-engine-2' }
 }
 
 export default async function handler(req, res) {

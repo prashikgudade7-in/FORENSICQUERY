@@ -1,4 +1,4 @@
-import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 import { rateLimit } from './_lib/security.js'
 import { generateGroundedAnswer } from './_lib/ai-gateway.js'
 
@@ -6,6 +6,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
   const auth = await authenticate(req)
   if (auth.error) return reply(res, auth.status, { error: auth.error })
+  const limited = await enforceActionRateLimit(req, auth, 'search', res)
+  if (limited) return limited
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : ''
   if (question.length < 2 || question.length > 300) {
     return reply(res, 400, { error: 'Question must contain between 2 and 300 characters.' })

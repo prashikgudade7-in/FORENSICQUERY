@@ -1,0 +1,22 @@
+import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+
+const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
+  const auth = await authenticate(req)
+  if (auth.error) return reply(res, auth.status, { error: auth.error })
+
+  try {
+    const evidenceId = typeof req.query?.evidence_id === 'string' ? req.query.evidence_id : ''
+    if (evidenceId && !idPattern.test(evidenceId)) {
+      return reply(res, 400, { error: 'Evidence id is invalid.' })
+    }
+    const filters = ['select=id,evidence_id,actor_id,event_type,details,created_at', 'order=created_at.desc', 'limit=100']
+    if (evidenceId) filters.push(`evidence_id=eq.${evidenceId}`)
+    const events = await databaseRequest(auth, 'evidence_events', { query: filters.join('&') })
+    return reply(res, 200, { events: events || [] })
+  } catch (error) {
+    return reply(res, error.status || 503, safeError(error))
+  }
+}

@@ -42,9 +42,7 @@ export async function deleteInvestigation(id) { return request('/api/investigati
 export async function saveEvidence(data, id) {
   const result = await request('/api/evidence', id ? 'PATCH' : 'POST', {
     name: data.name, evidence_type: data.type, investigation_id: data.caseId || null,
-    source: data.source, description: data.description, sha256: data.file?.sha256 || null,
-    file_name: data.file?.name || null, file_size: data.file?.size ?? null,
-    mime_type: data.file?.type || null, ...(id ? { id } : {}),
+    source: data.source, description: data.description, ...(id ? { id } : {}),
   })
   if (!result.evidence) throw new Error('The evidence record was not saved. Check access permissions and try again.')
   return mapEvidence(result.evidence)
@@ -55,7 +53,7 @@ export async function createEvidenceUpload(data) {
   return request('/api/evidence/upload-intent', 'POST', {
     name: data.name, evidence_type: data.type, investigation_id: data.caseId || null,
     source: data.source, description: data.description,
-    file_name: data.file.name, file_size: data.file.size, mime_type: data.file.type,
+    file_name: data.uploadFile.name, file_size: data.uploadFile.size, mime_type: data.uploadFile.type,
   })
 }
 export async function finalizeEvidenceUpload(id) {

@@ -10,6 +10,8 @@ const signatures = {
   '.jpeg': bytes => bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
   '.webp': bytes => bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP',
   '.zip': bytes => bytes.length >= 4 && ['504b0304', '504b0506', '504b0708'].includes(bytes.subarray(0, 4).toString('hex')),
+  '.docx': bytes => bytes.length >= 4 && ['504b0304', '504b0506', '504b0708'].includes(bytes.subarray(0, 4).toString('hex')),
+  '.xlsx': bytes => bytes.length >= 4 && ['504b0304', '504b0506', '504b0708'].includes(bytes.subarray(0, 4).toString('hex')),
   '.mp3': bytes => bytes.length >= 3 && (bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)),
   '.wav': bytes => bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WAVE',
   '.mp4': bytes => bytes.length >= 12 && bytes.toString('ascii', 4, 8) === 'ftyp',
@@ -18,7 +20,9 @@ const signatures = {
 const textExtensions = new Set(['.txt', '.log', '.csv', '.json', '.md', '.xml', '.html', '.tsv'])
 const mimeByExtension = {
   '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.zip': 'application/zip', '.mp3': 'audio/mpeg',
+  '.webp': 'image/webp', '.zip': 'application/zip',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav', '.mp4': 'video/mp4', '.txt': 'text/plain', '.log': 'text/plain',
   '.csv': 'text/csv', '.json': 'application/json', '.md': 'text/markdown',
   '.xml': 'application/xml', '.html': 'text/html', '.tsv': 'text/tab-separated-values',

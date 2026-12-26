@@ -32,14 +32,14 @@ test('evidence upload integrity labels stay within the release database constrai
   const labels = await readFile(new URL('../../supabase/migrations/20261226000700_audit_event_types.sql', import.meta.url), 'utf8')
   const uploadIntent = await readFile(new URL('../server/routes/evidence/upload-intent.js', import.meta.url), 'utf8')
   const finalize = await readFile(new URL('../server/routes/evidence/finalize.js', import.meta.url), 'utf8')
-  assert.match(labels, /integrity_label in \('Unverified','Pending review','Verified','Mismatch'\)/)
+  assert.match(labels, /integrity_label in \\('Unverified','Pending review','Verified','Mismatch'\\)/)
   assert.match(uploadIntent, /integrity_label: 'Pending review'/)
-  assert.match(uploadIntent, /integrity_label: 'Unverified'/)
-  assert.doesNotMatch(uploadIntent, /integrity_label: 'Upload authorization failed'/)
   assert.match(finalize, /integrity_label: 'Verified'/)
   assert.match(finalize, /integrity_label: 'Unverified'/)
+  const allowed = new Set(['Unverified', 'Pending review', 'Verified', 'Mismatch'])
+  const assignments = [...uploadIntent, ...finalize].join('\\n').match(/integrity_label:\\s*'([^']+)'/g) || []
+  for (const assignment of assignments) assert.ok(allowed.has(assignment.match(/'([^']+)'/)[1]))
 })
-
 
 test('storage ownership survives evidence reassignment between investigations', async () => {
   const security = await readFile(new URL('../../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')

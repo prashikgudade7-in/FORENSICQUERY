@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { inspectEvidenceBytes, MAX_EVIDENCE_BYTES } from '../api/_lib/evidence-file.js'
+import { inspectEvidenceBytes, readEvidenceResponse, MAX_EVIDENCE_BYTES } from '../api/_lib/evidence-file.js'
 
 test('inspects PDF bytes and computes the digest server-side', () => {
   const bytes = Buffer.from('%PDF-1.7 test')
@@ -38,4 +38,16 @@ test('rejects empty, oversized, and path-like filenames', () => {
   assert.throws(() => inspectEvidenceBytes({ bytes: Buffer.alloc(0), fileName: 'a.txt', mimeType: 'text/plain' }), /between 1 byte/)
   assert.throws(() => inspectEvidenceBytes({ bytes: Buffer.alloc(MAX_EVIDENCE_BYTES + 1), fileName: 'a.txt', mimeType: 'text/plain' }), /between 1 byte/)
   assert.throws(() => inspectEvidenceBytes({ bytes: Buffer.from('ok'), fileName: '../a.txt', mimeType: 'text/plain' }), /filename/)
+})
+
+
+test('reads evidence streams without exceeding the configured byte cap', async () => {
+  const response = new Response(new Uint8Array([1, 2, 3]))
+  const bytes = await readEvidenceResponse(response, 3)
+  assert.deepEqual([...bytes], [1, 2, 3])
+  await assert.rejects(
+    readEvidenceResponse(new Response(new Uint8Array([1, 2, 3, 4])), 3),
+    /exceeds the 6 MiB limit/,
+  )
+  await assert.rejects(readEvidenceResponse(new Response(new Uint8Array([]))), /empty/)
 })

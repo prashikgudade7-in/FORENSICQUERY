@@ -40,7 +40,7 @@ export function buildEvidenceTimeline(evidence = []) {
   }).sort((a, b) => a.date.localeCompare(b.date) || a.evidenceName.localeCompare(b.evidenceName) || a.line - b.line).slice(0, 250)
 }
 function topicTerms(line) {
-  return new Set((line.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter(word => !TOPIC_STOPWORDS.has(word)))
+  return new Set((line.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || []).filter(word => !TOPIC_STOPWORDS.has(word)))
 }
 export function findPotentialConflicts(evidence = []) {
   const statements = evidence.flatMap(item => {
@@ -51,7 +51,7 @@ export function findPotentialConflicts(evidence = []) {
       if (!positive && !negative) return []
       return [{ item, line: line.trim().slice(0, 400), lineNumber: index + 1, rule, polarity: positive && negative ? 'mixed' : positive ? 'positive' : 'negative', topics: topicTerms(line), dates: datesInLine(line).map(x => x.date) }]
     }))
-  })
+  }).slice(0, 500)
   const conflicts = []
   for (let i = 0; i < statements.length; i++) {
     for (let j = i + 1; j < statements.length; j++) {

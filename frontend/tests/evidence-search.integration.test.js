@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 process.env.NODE_ENV = 'test'
 process.env.SUPABASE_URL = 'https://project.example.test'
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
-const { default: handler } = await import('../api/evidence/search.js')
+const { default: handler } = await import('../server/routes/evidence/search.js')
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
 const result = { evidence_id: '22222222-2222-4222-8222-222222222222', evidence_name: 'Access log', file_name: 'access.log', snippet: 'login [[failed]] for alice', relevance: 0.9 }

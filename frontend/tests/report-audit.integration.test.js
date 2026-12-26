@@ -40,7 +40,7 @@ test('records bounded report counts without including evidence contents', async 
     assert.equal(res.statusCode, 201)
     assert.equal(auditBody.event_type, 'report_generated')
     assert.equal(auditBody.owner_id, USER_ID)
-    assert.deepEqual(auditBody.details, { investigation_count: 2, evidence_count: 5, timeline_count: 7, contradiction_count: 1 })
+    assert.deepEqual(auditBody.details, { investigation_count: 2, evidence_count: 5, timeline_count: 7, contradiction_count: 1, report_type: 'print' })
   } finally { globalThis.fetch = oldFetch }
 })
 

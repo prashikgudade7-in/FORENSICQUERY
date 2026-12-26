@@ -37,6 +37,7 @@ test('creates owner-scoped upload intent and canonicalizes browser MIME aliases'
       const body = JSON.parse(options.body)
       return json([{ ...body, id: EVIDENCE_ID }])
     }
+    if (String(url).includes('/rest/v1/evidence_events') && options.method === 'POST') return json([{ id: 'registration-event' }])
     if (String(url).includes('/storage/v1/object/upload/sign/')) return json({ token: 'signed-upload-token' })
     throw new Error('Unexpected fetch: ' + url)
   }
@@ -46,6 +47,7 @@ test('creates owner-scoped upload intent and canonicalizes browser MIME aliases'
     await handler(request(body), res)
     assert.equal(res.statusCode, 201)
     assert.equal(res.body.evidence.mime_type, 'text/markdown')
+    assert.equal(res.body.audit_recorded, true)
     assert.match(res.body.upload.url, /token=signed-upload-token/)
     const insert = calls.find(call => call.url.includes('/rest/v1/evidence_records') && call.options.method === 'POST')
     assert.equal(JSON.parse(insert.options.body).owner_id, USER_ID)

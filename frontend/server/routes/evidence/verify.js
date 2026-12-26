@@ -15,16 +15,16 @@ export default async function handler(req, res) {
     const id = req.body?.id
     if (!idPattern.test(id || '')) return reply(res, 400, { error: 'A valid evidence id is required.' })
     const rows = await databaseRequest(auth, 'evidence_records', {
-      query: \`select=id,owner_id,storage_path,sha256,file_name,upload_status&id=eq.\${id}&archived_at=is.null&limit=1\`,
+      query: `select=id,owner_id,storage_path,sha256,file_name,upload_status&id=eq.${id}&archived_at=is.null&limit=1`,
     })
     const record = rows?.[0]
     if (!record || record.owner_id !== auth.user.id) return reply(res, 404, { error: 'Evidence record was not found.' })
     if (record.upload_status !== 'verified' || !record.storage_path || !record.sha256) {
       return reply(res, 409, { error: 'A verified stored file with a server-calculated SHA-256 digest is required.' })
     }
-    const objectUrl = \`\${auth.url}/storage/v1/object/authenticated/\${BUCKET}/\${record.storage_path.split('/').map(encodeURIComponent).join('/')}\`
+    const objectUrl = `${auth.url}/storage/v1/object/authenticated/${BUCKET}/${record.storage_path.split('/').map(encodeURIComponent).join('/')}`
     const response = await fetch(objectUrl, {
-      headers: { apikey: auth.key, Authorization: \`Bearer \${auth.token}\` },
+      headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}` },
       signal: AbortSignal.timeout(12000),
     })
     if (!response.ok) return reply(res, 404, { error: 'The private evidence file could not be retrieved.' })
@@ -33,7 +33,7 @@ export default async function handler(req, res) {
     const checkedAt = new Date().toISOString()
     const label = result.verified ? 'Verified' : 'Mismatch'
     const updated = await databaseRequest(auth, 'evidence_records', {
-      method: 'PATCH', query: \`id=eq.\${id}&upload_status=eq.verified&archived_at=is.null\`,
+      method: 'PATCH', query: `id=eq.${id}&upload_status=eq.verified&archived_at=is.null`,
       body: { integrity_label: label, updated_at: checkedAt },
     })
     if (!updated?.[0]) return reply(res, 409, { error: 'Evidence changed during integrity verification.' })

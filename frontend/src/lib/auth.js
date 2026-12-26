@@ -1,4 +1,5 @@
 let csrfToken = ''
+let refreshPromise = null
 
 export const authConfigured = true
 
@@ -28,7 +29,10 @@ export async function restoreSession() {
   const data = await api('/api/auth/session')
   return data.user ? { user: data.user, aal: data.aal, mfaRequired: data.mfaRequired, mfaSetupRequired: data.mfaSetupRequired } : null
 }
-export async function refreshSession() { return restoreSession() }
+export async function refreshSession() {
+  if (!refreshPromise) refreshPromise = restoreSession().finally(() => { refreshPromise = null })
+  return refreshPromise
+}
 export async function signOut() {
   try {
     await getCsrfToken()

@@ -6,6 +6,7 @@ export default function handler(req, res) {
     service: 'FORENSICQUERY API',
     status: 'online',
     databaseConfigured: configReady(),
+    aiConfigured: process.env.AI_GATEWAY_ENABLED === 'true' && Boolean(process.env.AI_GATEWAY_MODEL),
     timestamp: new Date().toISOString(),
   })
 }

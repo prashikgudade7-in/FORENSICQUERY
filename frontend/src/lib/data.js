@@ -47,7 +47,7 @@ export async function saveInvestigation(data, id) {
     title: data.title, category: data.type, status: data.status, description: data.description, ...(id ? { id } : {}),
   })
   if (!result.investigation) throw new Error('The investigation was not saved. Check access permissions and try again.')
-  return mapInvestigation(result.investigation)
+  return { ...mapInvestigation(result.investigation), auditRecorded: result.audit_recorded !== false }
 }
 export async function deleteInvestigation(id) { return request('/api/investigations', 'DELETE', { id }) }
 export async function saveEvidence(data, id) {
@@ -56,7 +56,7 @@ export async function saveEvidence(data, id) {
     source: data.source, description: data.description, ...(id ? { id } : {}),
   })
   if (!result.evidence) throw new Error('The evidence record was not saved. Check access permissions and try again.')
-  return mapEvidence(result.evidence)
+  return { ...mapEvidence(result.evidence), auditRecorded: result.audit_recorded !== false }
 }
 export async function archiveEvidence(id) { return request('/api/evidence', 'DELETE', { id }) }
 
@@ -70,7 +70,7 @@ export async function createEvidenceUpload(data) {
 export async function finalizeEvidenceUpload(id) {
   const result = await request('/api/evidence/finalize', 'POST', { id })
   if (!result.evidence) throw new Error('The uploaded file could not be verified.')
-  return mapEvidence(result.evidence)
+  return { ...mapEvidence(result.evidence), auditRecorded: result.audit_recorded !== false }
 }
 export async function getEvidenceDownload(id) {
   return request('/api/evidence/download', 'POST', { id })

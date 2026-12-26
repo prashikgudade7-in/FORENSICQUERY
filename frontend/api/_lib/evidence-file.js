@@ -15,7 +15,7 @@ const signatures = {
   '.mp4': bytes => bytes.length >= 12 && bytes.toString('ascii', 4, 8) === 'ftyp',
 }
 
-const textExtensions = new Set(['.txt', '.log', '.csv', '.json'])
+const textExtensions = new Set(['.txt', '.log', '.csv', '.json', '.md', '.xml', '.html', '.tsv'])
 const mimeByExtension = {
   '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.zip': 'application/zip', '.mp3': 'audio/mpeg',

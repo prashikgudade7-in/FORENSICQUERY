@@ -24,7 +24,7 @@ Set server-side Vercel environment variables:
 - `SUPABASE_PUBLISHABLE_KEY`
 - `APP_ORIGIN` — exact HTTPS origin of the deployed application
 
-Do not configure a service-role key in browser code or the application runtime.
+Production mutating requests require the exact `APP_ORIGIN`. Preview deployments use the exact platform-provided `https://VERCEL_URL` origin; the origin is never inferred from an untrusted request header. Do not configure a service-role key in browser code or the application runtime.
 
 Inspect the actual Supabase migration history before applying migrations. Apply only unapplied migrations in timestamp order and back up the dedicated project first. The later document-search and investigation-audit migrations add columns, functions and tables required by the current APIs. Do not assume that a migration has been applied because its file exists in the repository.
 

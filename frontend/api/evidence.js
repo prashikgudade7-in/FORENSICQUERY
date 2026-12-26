@@ -61,8 +61,19 @@ export default async function handler(req, res) {
         method: 'PATCH', query: `id=eq.${input.id}&archived_at=is.null`,
         body: { archived_at: new Date().toISOString(), updated_at: new Date().toISOString() },
       })
-      if (rows?.[0]) await addEvent(auth, rows[0].id, 'archived', { note: 'Evidence metadata archived; audit history retained.' })
-      return reply(res, 200, { success: true })
+      const archived = rows?.[0]
+      let storageDeleted = true
+      if (archived?.storage_path) {
+        const storageResponse = await fetch(`${auth.url}/storage/v1/object/forensic-evidence`, {
+          method: 'DELETE',
+          headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prefixes: [archived.storage_path] }),
+          signal: AbortSignal.timeout(8000),
+        }).catch(() => null)
+        storageDeleted = Boolean(storageResponse?.ok)
+      }
+      if (archived) await addEvent(auth, archived.id, 'archived', { note: 'Evidence metadata archived; storage cleanup attempted.', storage_deleted: storageDeleted })
+      return reply(res, 200, { success: true, storage_deleted: storageDeleted })
     }
 
     if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) {

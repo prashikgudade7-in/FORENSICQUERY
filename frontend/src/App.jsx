@@ -16,7 +16,6 @@ const NAV = [
   { label: 'Analysis', icon: Activity },
   { label: 'Reports', icon: FileText },
 ]
-const uid = () => crypto.randomUUID?.() || `fq-${Date.now()}-${Math.random().toString(16).slice(2)}`
 const now = () => new Date().toISOString()
 function stamp() { return new Date().toLocaleString() }
 function analyseEvidenceText(text = '') {

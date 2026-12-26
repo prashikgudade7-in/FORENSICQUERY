@@ -7,4 +7,5 @@ test('static production release checks pass for the current repository', async (
   assert.deepEqual(status.errors, [])
   assert.ok(status.warnings.some(warning => warning.includes('20261226122249')))
   assert.ok(status.warnings.some(warning => warning.includes('Live database schema')))
+  assert.ok(status.warnings.some(warning => warning.includes('re-sequence these pending migrations')))
 })

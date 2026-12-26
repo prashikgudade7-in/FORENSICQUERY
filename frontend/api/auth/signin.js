@@ -1,5 +1,5 @@
 import { supabaseConfig, reply } from '../_lib/supabase.js'
-import { assertSameOrigin, checkBodySize, rateLimit, setSessionCookies, ensureCsrfCookie } from '../_lib/security.js'
+import { assertSameOrigin, checkBodySize, setSessionCookies, ensureCsrfCookie } from '../_lib/security.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'Method not allowed.' })
@@ -10,9 +10,6 @@ export default async function handler(req, res) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !password || password.length > 128) {
       return reply(res, 400, { error: 'Enter a valid email address and password.' })
     }
-    const limit = await rateLimit(req, 'signin', email)
-    if (limit === null) return reply(res, 503, { error: 'Sign-in protection is temporarily unavailable.' })
-    if (!limit) return reply(res, 429, { error: 'Too many sign-in attempts. Try again later.' })
     const config = supabaseConfig()
     if (config.error) return reply(res, config.status, { error: config.error })
     const response = await fetch(`${config.url}/auth/v1/token?grant_type=password`, {

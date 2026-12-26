@@ -23,6 +23,7 @@ export default async function handler(req, res) {
     const actualBuffer = Buffer.from(actual, 'hex')
     const verified = expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer)
     const checkedAt = new Date().toISOString()
+    await databaseRequest(auth, 'evidence_records', { method: 'PATCH', query: `id=eq.${encodeURIComponent(id)}&archived_at=is.null`, body: { integrity_label: verified ? 'Verified' : 'Mismatch', updated_at: checkedAt } })
     await databaseRequest(auth, 'evidence_events', { method: 'POST', body: { owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id, event_type: verified ? 'integrity_check_passed' : 'integrity_check_failed', details: { expected_sha256: record.sha256, actual_sha256: actual, file_size: bytes.length, checked_at: checkedAt } } })
     return reply(res, 200, { verified, expectedSha256: record.sha256, actualSha256: actual, checkedAt, fileSize: bytes.length })
   } catch (error) { return reply(res, error.status || 500, safeError(error)) }

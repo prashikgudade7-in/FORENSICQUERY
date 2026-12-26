@@ -28,8 +28,18 @@ const mapEvidence = row => ({
 })
 
 export async function loadWorkspace() {
-  const [cases, evidence] = await Promise.all([request('/api/investigations'), request('/api/evidence')])
-  return { cases: (cases.investigations || []).map(mapInvestigation), evidence: (evidence.evidence || []).map(mapEvidence) }
+  const [cases, evidence, audit] = await Promise.all([
+    request('/api/investigations'), request('/api/evidence'), request('/api/audit'),
+  ])
+  const activity = (audit.events || []).map(event => ({
+    id: event.id,
+    title: ({ registered: 'Evidence registered', viewed: 'Evidence viewed', exported: 'Evidence exported', hash_checked: 'Evidence integrity checked', transferred: 'Evidence transferred', note_added: 'Evidence note added', archived: 'Evidence archived', metadata_updated: 'Evidence metadata updated' })[event.event_type] || 'Evidence activity',
+    detail: typeof event.details?.note === 'string' ? event.details.note : event.event_type.replaceAll('_', ' '),
+    time: event.created_at,
+    evidenceId: event.evidence_id,
+    actorId: event.actor_id,
+  }))
+  return { cases: (cases.investigations || []).map(mapInvestigation), evidence: (evidence.evidence || []).map(mapEvidence), activity }
 }
 export async function saveInvestigation(data, id) {
   const result = await request('/api/investigations', id ? 'PATCH' : 'POST', {

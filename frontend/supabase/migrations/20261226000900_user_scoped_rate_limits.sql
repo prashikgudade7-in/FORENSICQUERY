@@ -42,18 +42,18 @@ begin
     else raise exception 'unsupported rate-limit action' using errcode = '22023';
   end case;
 
-  insert into public.user_rate_limits (user_id, action, window_started_at, attempts)
+  insert into public.user_rate_limits as current_limit (user_id, action, window_started_at, attempts)
   values (v_user_id, p_action, now(), 1)
   on conflict (user_id, action) do update
     set window_started_at = case
-          when public.user_rate_limits.window_started_at + make_interval(secs => v_window) <= now()
+          when current_limit.window_started_at + make_interval(secs => v_window) <= now()
           then now()
           else public.user_rate_limits.window_started_at
         end,
         attempts = case
           when public.user_rate_limits.window_started_at + make_interval(secs => v_window) <= now()
           then 1
-          else public.user_rate_limits.attempts + 1
+          else current_limit.attempts + 1
         end
   returning attempts, window_started_at into v_attempts, v_started;
 

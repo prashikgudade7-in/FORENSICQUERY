@@ -40,7 +40,10 @@ export default async function handler(req, res) {
         user = data.user
       } else clearSessionCookies(res, req)
     }
-    if (!user?.id || !access) return reply(res, 200, { user: null, csrfToken })
+    if (!user?.id || !access) {
+      if (access && !refresh) clearSessionCookies(res, req)
+      return reply(res, 200, { user: null, csrfToken })
+    }
 
     const aal = assuranceLevel(access)
     let hasVerifiedFactor = false

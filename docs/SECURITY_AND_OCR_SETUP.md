@@ -10,6 +10,7 @@ The API requires a Supabase access token with `aal2`. Configure TOTP MFA in Supa
 4. Sign out and sign back in; confirm the app challenges for MFA.
 5. Verify AAL1 requests are rejected by the API and by restrictive database policies.
 6. Test account recovery and session revocation before production.
+7. Configure and verify Supabase Auth's built-in rate limits for password sign-in, sign-up, refresh-token and MFA verification endpoints. The application returns provider throttling as HTTP 429; per-user database rate limits additionally protect authenticated workspace APIs.
 
 The app always requires AAL2 for protected routes; there is no `FQ_REQUIRE_MFA` bypass flag.
 

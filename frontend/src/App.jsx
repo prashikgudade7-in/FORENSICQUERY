@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { loadWorkspace, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, uploadEvidenceFile, getEvidenceDownload } from './lib/data.js'
+import { loadWorkspace, loadAuditEvents, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, uploadEvidenceFile, getEvidenceDownload } from './lib/data.js'
 import { buildEvidenceTimeline, findPotentialConflicts } from './lib/evidence-analysis.js'
 import { buildEvidenceGraph } from './lib/evidence-graph.js'
 import {
@@ -67,7 +67,7 @@ function formatBytes(bytes = 0) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 function App({ user, onSignOut }) {
-  const [store, setStore] = useState(() => ({ cases: [], evidence: [], activity: [], conversations: [] }))
+  const [store, setStore] = useState(() => ({ cases: [], evidence: [], auditEvents: [], activity: [], conversations: [] }))
   const [theme, setTheme] = useState(() => localStorage.getItem('forensicquery-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   const [active, setActive] = useState('Overview')
   const [query, setQuery] = useState('')
@@ -116,6 +116,8 @@ function App({ user, onSignOut }) {
         item.file = { ...(data.file || {}), ...uploaded, extractedText: data.file?.extractedText || '', hashedAt: now() }
       }
       setStore(s => ({ ...s, evidence: editing ? s.evidence.map(e => e.id === editing.id ? item : e) : [item, ...s.evidence] }))
+      const auditEvents = await loadAuditEvents().catch(() => [])
+      setStore(s => ({ ...s, auditEvents }))
       log(editing ? 'Evidence metadata updated' : 'Evidence metadata registered', item.name)
       setModal(null); setEditing(null); setNotice(data.uploadFile ? 'Evidence file uploaded to private storage' : 'Evidence metadata saved')
     } catch (error) { setNotice('Evidence save failed: ' + error.message) }
@@ -131,6 +133,8 @@ function App({ user, onSignOut }) {
     try {
       await archiveEvidence(item.id)
       setStore(s => ({ ...s, evidence: s.evidence.filter(e => e.id !== item.id) }))
+      const auditEvents = await loadAuditEvents().catch(() => [])
+      setStore(s => ({ ...s, auditEvents }))
       log('Evidence record archived', item.name); setNotice('Evidence archived; audit history retained')
     } catch (error) { setNotice('Archive failed: ' + error.message) }
   }
@@ -184,7 +188,7 @@ function App({ user, onSignOut }) {
         {active === 'Analysis' && <><section className="metric-grid">{[{icon:FolderOpen,label:'Investigations',value:store.cases.length},{icon:Archive,label:'Evidence records',value:store.evidence.length},{icon:ShieldCheck,label:'Marked verified',value:store.evidence.filter(e=>e.integrity==='Verified').length},{icon:AlertTriangle,label:'Needs review',value:store.evidence.filter(e=>e.integrity!=='Verified').length}].map(m=><Metric key={m.label} {...m}/>)}</section><div className="panel analysis-panel"><PanelHeading kicker="RECORD BREAKDOWN" title="Evidence by category"/>{['Document','Image','Log','Audio','Video','Other'].map(type=>{const n=store.evidence.filter(e=>e.type===type).length;return <div className="bar-row" key={type}><span>{type}</span><div className="bar-track"><i style={{width:`${store.evidence.length ? n/store.evidence.length*100 : 0}%`}}/></div><strong>{n}</strong></div>})}</div><div className="panel analysis-panel"><PanelHeading kicker="LOCAL TEXT INSPECTION" title="Evidence observations"/><p className="analysis-help">Deterministic keyword scan of locally extracted TXT, LOG, CSV and JSON text. Each match points to a source line; wording is not proof of an event.</p>{store.evidence.filter(e=>e.file?.extractedText).map(e=>{const rows=analyseEvidenceText(e.file.extractedText);return <div className="analysis-evidence" key={e.id}><div className="analysis-evidence-title"><strong>{e.name}</strong><span>{e.id} · {e.file.name} · SHA-256 {e.file.sha256?.slice(0,16)}…</span></div>{rows.length?<div className="observation-list">{rows.slice(0,80).map((row,i)=><div className="observation-row" key={i}><span className={row.matches.some(m=>m.severity==='Review')?'observation-review':'observation-info'}>{row.matches.map(m=>m.label).join(', ')}</span><code>Line {row.line}</code><p>{row.text}</p></div>)}</div>:<p className="analysis-empty">No configured keyword patterns matched this text. This does not establish that the file is benign.</p>}</div>})}{!store.evidence.some(e=>e.file?.extractedText)&&<Empty text="No supported text-based evidence has been added. Add a TXT, LOG, CSV or JSON file to inspect its text locally."/>}<div className="analysis-disclaimer"><AlertTriangle size={17}/><span>Automated keyword indicators are triage aids only. They can produce false positives and false negatives, do not establish intent or attribution, and must be checked against the original file.</span></div></div>
           <div className="panel analysis-panel"><PanelHeading kicker="CROSS-DOCUMENT REVIEW" title="Potentially conflicting statements"/><p className="analysis-help">Pairs of source lines with opposing wording and shared topic terms, limited to records in the same investigation. These are review leads—not proof of a contradiction.</p>{potentialConflicts.length ? <div className="conflict-list">{potentialConflicts.map((item,index)=><article className="conflict-card" key={index}><div className="conflict-card-top"><span className="conflict-label"><AlertTriangle size={13}/>{item.category}</span><span>{item.sharedTerms.join(' · ')}</span></div><div className="conflict-pair"><div><strong>{item.left.name}</strong><small>{item.left.id} · Line {item.left.line}{item.left.date ? ` · ${item.left.date}` : ''}</small><p>{item.left.excerpt}</p></div><div><strong>{item.right.name}</strong><small>{item.right.id} · Line {item.right.line}{item.right.date ? ` · ${item.right.date}` : ''}</small><p>{item.right.excerpt}</p></div></div></article>)}</div> : <Empty text="No potential conflicting statement pairs found in the currently available extracted text."/>}</div>
           <div className="panel analysis-panel"><PanelHeading kicker="SOURCE-DATED EVENTS" title="Evidence timeline"/><p className="analysis-help">Dates are extracted from supported text files and tied to their original line numbers. Undated records and ambiguous date formats are not guessed.</p>{evidenceTimeline.length ? <div className="timeline-list">{evidenceTimeline.map((event,index)=><article className="timeline-row" key={`${event.evidenceId}-${event.line}-${index}`}><div className="timeline-date"><CalendarDays size={14}/><strong>{event.date}</strong></div><div className="timeline-entry"><strong>{event.evidenceName}</strong><small>{event.evidenceId} · Line {event.line}</small><p>{event.excerpt}</p></div></article>)}</div> : <Empty text="No supported dates found. Add a TXT, LOG, CSV or JSON file containing dates such as 2026-04-13 or 13/04/2026."/>}<p className="timeline-limit">Timeline entries are source references, not independently verified event timestamps.</p></div></>}
-        {active === 'Analysis' && <EvidenceRelationshipGraph cases={store.cases} evidence={store.evidence}/>}
+        {active === 'Analysis' && <><EvidenceRelationshipGraph cases={store.cases} evidence={store.evidence}/><EvidenceAuditTrail events={store.auditEvents} evidence={store.evidence}/></>}
         {active === 'Reports' && <div className="panel report-panel"><div className="report-toolbar"><div><div className="section-kicker">REPORT BUILDER</div><h2>Workspace evidence register</h2><p>Generated from database-backed workspace records.</p></div><button className="primary-btn" onClick={() => window.print()}><Download size={15}/> Print / Save PDF</button></div><div className="report-document"><div className="report-brand">FORENSICQUERY <span>· INVESTIGATION INTELLIGENCE</span></div><h1>Investigation Register Report</h1><p className="report-date">Generated {stamp()} · Fictional demo workspace</p><h3>Summary</h3><p>This report lists investigation and evidence metadata returned by the FORENSICQUERY API. It does not authenticate source files or make forensic findings.</p><h3>Investigations ({store.cases.length})</h3>{store.cases.map(c=><div className="report-item" key={c.id}><strong>{c.id} — {c.title}</strong><p>{c.type} · {c.status}</p><p>{c.description}</p></div>)}<h3>Evidence register ({store.evidence.length})</h3>{store.evidence.map(e=><div className="report-item" key={e.id}><strong>{e.id} — {e.name}</strong><p>Type: {e.type} · Integrity label: {e.integrity}</p><p>Source: {e.source || 'Not specified'} · Description: {e.description || 'Not provided'}</p>{e.file && <p>File: {e.file.name} · {formatBytes(e.file.size)} · MIME: {e.file.type || 'unknown'} · SHA-256: {e.file.sha256} · Hash calculated: {new Date(e.file.hashedAt).toLocaleString()}</p>}</div>)}{!store.cases.length&&!store.evidence.length&&<Empty text="No records available to include in the report."/>}<p className="report-warning">LIMITATION: Demo metadata only. No conclusions about guilt, innocence, or real-world events should be drawn from this report.</p></div></div>}
         {active === 'Settings' && <div className="settings-grid"><div className="panel setting-card"><div className="setting-icon"><Sun size={19}/></div><h2>Appearance</h2><p>Choose the workspace colour theme.</p><div className="setting-actions"><button className={`secondary-btn ${theme==='light'?'selected':''}`} onClick={()=>setTheme('light')}>Light theme</button><button className={`secondary-btn ${theme==='dark'?'selected':''}`} onClick={()=>setTheme('dark')}>Dark theme</button></div></div><div className="panel setting-card"><div className="setting-icon"><ArrowDownToLine size={19}/></div><h2>Export workspace</h2><p>Download investigations, evidence metadata and activity as JSON.</p><button className="secondary-btn" onClick={exportData}>Export data <Download size={14}/></button></div><div className="panel setting-card"><div className="setting-icon"><AlertTriangle size={19}/></div><h2>Reset demo data</h2><p>Clear this browser's cached activity and analysis state. Database records are not deleted.</p><button className="secondary-btn danger-btn" onClick={()=>{if(confirm('Clear local activity and analysis cache? This will not delete database records.')){setStore(s=>({...s,activity:[],conversations:[]}));setChat([]);setNotice('Local cache cleared; database records unchanged')}}}>Reset workspace</button></div><div className="panel setting-card"><div className="setting-icon"><ShieldCheck size={19}/></div><h2>About this prototype</h2><p>FORENSICQUERY is a fictional-case investigation workspace. Investigation and evidence metadata are stored in the dedicated Supabase database. Evidence files are stored in a private bucket; text extraction currently supports TXT, LOG, CSV and JSON. The AI module remains a deterministic prototype.</p></div></div>}
         <footer className="page-footer"><span>FORENSICQUERY <i>·</i> Evidence first. Clarity always.</span><span><ShieldCheck size={14}/> Fictional demo data only</span></footer>
@@ -193,6 +197,34 @@ function App({ user, onSignOut }) {
     {modal && <Modal title={modal==='case'?(editing?'Edit investigation':'New investigation'):(editing?'Edit evidence record':'Add evidence record')} onClose={()=>{setModal(null);setEditing(null)}}><RecordForm type={modal} initial={editing} cases={store.cases} onCancel={()=>{setModal(null);setEditing(null)}} onSave={modal==='case'?addCase:addEvidence} onFile={file=>setNotice(`Selected ${file.name}; file bytes are not uploaded in this local prototype.`)}/></Modal>}
     {notice && <div className="toast"><Check size={16}/>{notice}</div>}
   </div>
+}
+
+function EvidenceAuditTrail({ events, evidence }) {
+  const evidenceNames = new Map(evidence.map(item => [item.id, item.name]))
+  const labels = {
+    registered: 'Evidence record registered',
+    metadata_updated: 'Evidence metadata updated',
+    file_uploaded: 'Evidence file uploaded',
+    archived: 'Evidence record archived',
+  }
+  return <section className="panel analysis-panel audit-panel">
+    <PanelHeading kicker="RECORD HISTORY" title="Evidence audit trail"/>
+    <p className="analysis-help">Latest account-scoped evidence events, ordered by database timestamp. This is an activity history, not a tamper-proof external audit system.</p>
+    {events.length ? <div className="audit-list">{events.slice(0,100).map(event => {
+      const detail = event.details || {}
+      const title = labels[event.type] || 'Evidence event'
+      const name = evidenceNames.get(event.evidenceId) || detail.file_name || 'Evidence record'
+      const description = event.type === 'file_uploaded'
+        ? [detail.file_name, Number.isFinite(detail.file_size) ? formatBytes(detail.file_size) : null, detail.mime_type].filter(Boolean).join(' · ')
+        : typeof detail.note === 'string' ? detail.note : event.type === 'metadata_updated' ? 'Record fields were changed.' : ''
+      return <article className="audit-row" key={event.id}>
+        <span className="audit-marker"><Activity size={14}/></span>
+        <div className="audit-copy"><strong>{title}</strong><span>{name}{event.evidenceId ? ` · ${event.evidenceId}` : ''}</span>{description && <small>{description}</small>}</div>
+        <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
+      </article>
+    })}</div> : <Empty text="No evidence activity has been recorded yet. Register an evidence record to begin its history."/>}
+    <p className="timeline-limit">Showing up to the latest 100 events. Access is restricted by the evidence_events owner policy.</p>
+  </section>
 }
 function EvidenceRelationshipGraph({ cases, evidence }) {
   const [caseFilter, setCaseFilter] = useState('all')

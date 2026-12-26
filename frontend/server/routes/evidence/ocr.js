@@ -15,6 +15,10 @@ export default async function handler(req, res) {
   const limited = await enforceActionRateLimit(req, auth, 'process', res)
   if (limited) return limited
 
+  if (req.body?.external_processing_consent !== true) {
+    return reply(res, 400, { error: 'Explicit consent is required before sending evidence to an external OCR provider.' })
+  }
+
   try {
     const id = req.body?.id
     if (!idPattern.test(id || '')) return reply(res, 400, { error: 'A valid evidence id is required.' })

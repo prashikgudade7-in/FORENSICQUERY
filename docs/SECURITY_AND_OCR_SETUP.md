@@ -32,7 +32,7 @@ OCR requires an API key and is not available until configured. Provider request 
 4. Test sign-out and sign-in; the login flow should request a fresh authenticator code.
 5. Only after testing a recovery procedure, set `FQ_REQUIRE_MFA=true` as a server-side Vercel environment variable and redeploy.
 
-When `FQ_REQUIRE_MFA=true`, evidence writes, uploads, OCR and file-integrity checks require the current session to be at AAL2. Leave the setting unset until a verified authenticator is enrolled and login recovery has been tested, otherwise protected operations will be denied. The setting does not replace account recovery planning.
+The database migration adds restrictive RLS policies that require `auth.jwt()->>'aal' = 'aal2'` for investigation/evidence writes and custody-event inserts. This also protects direct Supabase REST calls, not just the app API. Enrol and verify TOTP before attempting writes after the migration. Set `FQ_REQUIRE_MFA=true` as defence in depth so the API rejects lower-assurance requests before reaching Postgres. The setting does not replace account recovery planning.
 
 ## Database migration
 

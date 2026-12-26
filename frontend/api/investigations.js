@@ -4,6 +4,24 @@ const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const categories = new Set(['Digital forensics', 'Document analysis', 'Timeline analysis', 'Incident review', 'Other'])
 const statuses = new Set(['Active', 'In review', 'Evidence pending', 'Closed'])
 
+async function recordInvestigationEvent(auth, investigationId, eventType, details = {}) {
+  try {
+    await databaseRequest(auth, 'investigation_events', {
+      method: 'POST',
+      body: {
+        owner_id: auth.user.id,
+        actor_id: auth.user.id,
+        investigation_id: investigationId,
+        event_type: eventType,
+        details,
+      },
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) return methodNotAllowed(res, ['GET', 'POST', 'PATCH', 'DELETE'])
   const auth = await authenticate(req)
@@ -28,7 +46,8 @@ export default async function handler(req, res) {
           return reply(res, 409, { error: 'This investigation still has linked evidence records, including archived records. Reassign or remove every linked record before deleting the investigation.' })
         }
         await databaseRequest(auth, 'investigations', { method: 'DELETE', query: `id=eq.${input.id}`, prefer: 'return=minimal' })
-        return reply(res, 200, { success: true })
+        const auditRecorded = await recordInvestigationEvent(auth, null, 'deleted', { target_investigation_id: input.id })
+        return reply(res, 200, { success: true, audit_recorded: auditRecorded })
       }
     }
 
@@ -46,11 +65,13 @@ export default async function handler(req, res) {
       const rows = await databaseRequest(auth, 'investigations', {
         method: 'PATCH', query: `id=eq.${input.id}`, body: values,
       })
+      if (rows?.[0]) await recordInvestigationEvent(auth, rows[0].id, 'updated', { title: rows[0].title })
       return reply(res, 200, { investigation: rows?.[0] || null })
     }
     const rows = await databaseRequest(auth, 'investigations', {
       method: 'POST', body: { ...values, owner_id: auth.user.id },
     })
+    if (rows?.[0]) await recordInvestigationEvent(auth, rows[0].id, 'created', { title: rows[0].title })
     return reply(res, 201, { investigation: rows?.[0] })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))

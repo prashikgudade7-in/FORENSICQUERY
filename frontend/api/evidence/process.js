@@ -1,4 +1,4 @@
-import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
+import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
 import { readEvidenceResponse, MAX_EVIDENCE_BYTES } from '../_lib/evidence-file.js'
 
 const BUCKET = 'forensic-evidence'
@@ -9,6 +9,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
   const auth = await authenticate(req)
   if (auth.error) return reply(res, auth.status, { error: auth.error })
+  const limited = await enforceActionRateLimit(req, auth, 'process', res)
+  if (limited) return limited
 
   try {
     const id = req.body?.id

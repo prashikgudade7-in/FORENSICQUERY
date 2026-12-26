@@ -8,10 +8,10 @@ test('AI Gateway receives only retrieved excerpts and returns grounded text', as
     question: 'What does the log say about Alice?',
     token: 'test-token',
     model: 'provider/model-name',
-    sources: [{ id: 'evidence-1', name: 'Auth log', fileName: 'auth.log', excerpt: 'login successful for alice' }],
+    sources: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Auth log', fileName: 'auth.log', excerpt: 'login successful for alice' }],
     fetchImpl: async (url, options) => {
       captured = { url, options, body: JSON.parse(options.body) }
-      return { ok: true, json: async () => ({ choices: [{ message: { content: 'The log records a successful login for Alice [evidence-1].' } }] }) }
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'The log records a successful login for Alice [11111111-1111-4111-8111-111111111111].' } }] }) }
     },
   })
   assert.equal(answer, 'The log records a successful login for Alice [evidence-1].')
@@ -35,5 +35,18 @@ test('AI Gateway reports provider errors without exposing response bodies', asyn
       fetchImpl: async () => ({ ok: false, status: 402, json: async () => ({ secret: 'must not leak' }) }),
     }),
     error => error.message === 'AI Gateway request failed.' && !error.message.includes('secret'),
+  )
+})
+
+test('AI Gateway rejects invented source citations', async () => {
+  await assert.rejects(
+    generateGroundedAnswer({
+      question: 'q',
+      token: 'test-token',
+      model: 'provider/model',
+      sources: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Log', excerpt: 'login successful' }],
+      fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'The event is confirmed [22222222-2222-4222-8222-222222222222].' } }] }) }),
+    }),
+    /unsupported evidence citations/,
   )
 })

@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       const data = await authCall(auth, 'factors', 'POST', { factor_type: 'totp', friendly_name: 'FORENSICQUERY authenticator' })
       return reply(res, 201, { factor: data })
     }
-    if (!/^[0-9a-f-]{36}$/i.test(factorId)) return reply(res, 400, { error: 'A valid MFA factor id is required.' })
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(factorId)) return reply(res, 400, { error: 'A valid MFA factor id is required.' })
     if (action === 'challenge') {
       const data = await authCall(auth, `factors/${encodeURIComponent(factorId)}/challenge`, 'POST', {})
       return reply(res, 200, { challenge: data })
@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     if (action === 'verify') {
       const challengeId = String(req.body?.challengeId || '')
       const code = String(req.body?.code || '').replace(/\s/g, '')
-      if (!/^[0-9a-zA-Z-]{6,12}$/.test(code) || !challengeId) return reply(res, 400, { error: 'Enter the current authenticator code.' })
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(challengeId) || !/^\d{6}$/.test(code)) return reply(res, 400, { error: 'Enter the current authenticator code.' })
       const verified = await authCall(auth, `factors/${encodeURIComponent(factorId)}/verify`, 'POST', { challenge_id: challengeId, code })
       const session = verified.access_token && verified.refresh_token ? verified : await refreshAfterMfa(auth)
       setSession(res, session)

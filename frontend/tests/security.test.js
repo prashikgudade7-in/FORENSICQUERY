@@ -118,3 +118,23 @@ test('clearing session cookies preserves other response cookies', () => {
   assert.match(cookies[1], /^fq_access=/)
   assert.match(cookies[2], /^fq_refresh=/)
 })
+
+test('optional AI requests have a stricter per-user rate limit', async () => {
+  const oldFetch = globalThis.fetch
+  process.env.SUPABASE_URL = 'https://project.example.test'
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
+  let body
+  globalThis.fetch = async (_url, options) => {
+    body = JSON.parse(options.body)
+    return { ok: true, json: async () => true }
+  }
+  try {
+    assert.equal(await rateLimit({ headers: {} }, 'ai', 'user-id'), true)
+    assert.equal(body.p_limit, 5)
+    assert.equal(body.p_window_seconds, 60)
+  } finally {
+    globalThis.fetch = oldFetch
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_PUBLISHABLE_KEY
+  }
+})

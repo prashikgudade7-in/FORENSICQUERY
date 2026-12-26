@@ -279,7 +279,7 @@ AS $$
       ) AS source_snippet,
       ts_rank_cd(m.search_vector, m.query)::real AS source_relevance
     FROM matched m
-  ),
+  )
   SELECT
     l.id,
     l.name,

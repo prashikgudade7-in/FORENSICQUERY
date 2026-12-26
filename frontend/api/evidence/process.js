@@ -64,15 +64,18 @@ export default async function handler(req, res) {
       },
     })
     if (!updated?.[0]) return reply(res, 409, { error: 'Evidence changed while processing. Retry the operation.' })
-    await databaseRequest(auth, 'evidence_events', {
-      method: 'POST',
-      body: {
-        owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
-        event_type: 'viewed',
-        details: { note: 'Verified text evidence was processed and indexed for search.', characters: normalized.length, truncated: wasTruncated },
-      },
-    })
-    return reply(res, 200, { success: true, processing_status: 'processed', characters: normalized.length })
+    let auditRecorded = true
+    try {
+      await databaseRequest(auth, 'evidence_events', {
+        method: 'POST',
+        body: {
+          owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
+          event_type: 'viewed',
+          details: { note: 'Verified text evidence was processed and indexed for search.', characters: normalized.length, truncated: wasTruncated },
+        },
+      })
+    } catch { auditRecorded = false }
+    return reply(res, 200, { success: true, processing_status: 'processed', characters: normalized.length, truncated: wasTruncated, audit_recorded: auditRecorded })
   } catch (error) {
     const id = req.body?.id
     if (idPattern.test(id || '')) {

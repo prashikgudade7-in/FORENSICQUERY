@@ -23,14 +23,40 @@ const mimeByExtension = {
 }
 
 function validUtf8(bytes) {
-  return Buffer.from(bytes).toString('utf8').includes('\uFFFD') === false
+  return Buffer.from(bytes).toString('utf8').includes('\\uFFFD') === false
+}
+
+// Read untrusted Storage responses incrementally; never buffer beyond the configured cap.
+export async function readEvidenceResponse(response, maxBytes = MAX_EVIDENCE_BYTES) {
+  if (!response?.body || !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+    throw new Error('Evidence upload response is invalid.')
+  }
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {})
+        throw new Error('Evidence file exceeds the 6 MiB limit.')
+      }
+      chunks.push(Buffer.from(value))
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  if (total < 1) throw new Error('Evidence file is empty.')
+  return Buffer.concat(chunks, total)
 }
 
 export function inspectEvidenceBytes({ bytes, fileName, mimeType }) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_EVIDENCE_BYTES) {
     throw new Error('Evidence file must be between 1 byte and 6 MiB.')
   }
-  if (typeof fileName !== 'string' || fileName.length > 255 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
+  if (typeof fileName !== 'string' || fileName.length > 255 || /[\\\\/\\u0000-\\u001f\\u007f]/.test(fileName)) {
     throw new Error('Invalid evidence filename.')
   }
   const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase()

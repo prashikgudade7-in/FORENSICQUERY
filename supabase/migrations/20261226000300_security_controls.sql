@@ -60,6 +60,9 @@ where actor_id is null;
 alter table public.evidence_events
   alter column actor_id set not null;
 
+create index if not exists evidence_events_actor_id_idx
+  on public.evidence_events(actor_id);
+
 alter table public.evidence_events
   drop constraint if exists evidence_events_event_type_check;
 

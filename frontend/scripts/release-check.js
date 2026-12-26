@@ -75,7 +75,7 @@ export async function collectReleaseStatus(root = repoRoot) {
     if (!vercel.regions?.includes('bom1')) errors.push('Vercel functions must target the configured Mumbai region bom1')
     const headers = (vercel.headers || []).flatMap(group => group.headers || [])
     const csp = headers.find(header => header.key?.toLowerCase() === 'content-security-policy')?.value || ''
-    for (const directive of ["object-src 'none'", "frame-ancestors 'none'", "connect-src 'self'"]) {
+    for (const directive of ["object-src 'none'", "frame-ancestors 'none'", "connect-src 'self'", "img-src 'self' data: blob: https://*.supabase.co", "media-src 'self' blob: https://*.supabase.co", "frame-src 'self' https://*.supabase.co"]) {
       if (!csp.includes(directive)) errors.push(`Content-Security-Policy is missing ${directive}`)
     }
     if (!(vercel.rewrites || []).some(rule => rule.destination === '/index.html')) errors.push('Vercel SPA fallback rewrite is missing')

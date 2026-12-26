@@ -3,7 +3,7 @@ import { readEvidenceResponse, MAX_EVIDENCE_BYTES } from '../_lib/evidence-file.
 
 const BUCKET = 'forensic-evidence'
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const supported = new Set(['.txt', '.log', '.csv', '.json'])
+const supported = new Set(['.txt', '.log', '.csv', '.json', '.md', '.xml', '.html', '.tsv'])
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
         method: 'PATCH', query: `id=eq.${id}`,
         body: { processing_status: 'unsupported', processing_error: 'This file format is not supported by the current text extractor.' },
       })
-      return reply(res, 415, { error: 'Text extraction currently supports TXT, LOG, CSV and JSON. PDF, image, audio, video and ZIP processing requires additional parsers or OCR.' })
+      return reply(res, 415, { error: 'Text extraction currently supports TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV. PDF, image, audio, video and ZIP processing requires additional parsers or OCR.' })
     }
 
     await databaseRequest(auth, 'evidence_records', {

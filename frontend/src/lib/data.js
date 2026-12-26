@@ -94,6 +94,11 @@ export async function getEvidenceDownload(id, purpose = 'download') {
   return request('/api/evidence/download', 'POST', { id, purpose })
 }
 
+export async function getEvidenceTextPreview(id) {
+  const params = new URLSearchParams({ id })
+  return request('/api/evidence/preview-text?' + params.toString())
+}
+
 export async function runEvidenceOcr(id) {
   return request('/api/evidence/ocr', 'POST', { id, external_processing_consent: true })
 }

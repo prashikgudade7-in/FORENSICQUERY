@@ -160,3 +160,9 @@ test('upload and MFA throttles use authenticated session tokens', async () => {
   assert.match(upload, /rateLimit\(req, 'upload', auth\.token\)/)
   assert.match(mfa, /rateLimit\(req, 'mfa', token\)/)
 })
+
+
+test('Vercel serverless functions are configured near the Supabase ap-south-1 database', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'))
+  assert.deepEqual(config.regions, ['bom1'])
+})

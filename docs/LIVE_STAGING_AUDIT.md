@@ -82,9 +82,11 @@ Vercel reported the Hobby limit of 12 Serverless Functions per deployment. The p
 
 The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest GitHub Actions run validated 81 tests and the production frontend build successfully.
 
-### Deployment quota
+### Preview deployment status
 
-A non-production preview deployment was attempted for the consolidated branch. Vercel rejected the API request because the account exceeded its free deployment API quota (more than 100 deployments; retry window reported as 24 hours). No production deployment was created. Use the Vercel dashboard/connected Git integration after the quota resets, or resolve the plan limit through the account owner; do not change billing settings automatically.
+Vercel has a **READY** protected Preview deployment for an earlier branch commit (`3698eb597a82915c423f59cfee7adbc8f92734d0`). Its Vite production build completed successfully on Node 26, confirming that the consolidated single-function architecture passes Vercel's build pipeline and no longer hits the earlier 12-function limit. This preview predates the latest OCR, audit and migration changes and is not a validation of the current branch head. Preview SSO protection is enabled, so an authenticated browser/API smoke test remains outstanding.
+
+A separate manual preview-deployment API request was rejected because the account exceeded its free deployment API quota (more than 100 deployments; retry window reported as 24 hours). No production deployment was created. After the quota resets, use the connected Git integration or Vercel dashboard to deploy the current branch head; do not change billing settings automatically.
 
 ## Release blockers
 

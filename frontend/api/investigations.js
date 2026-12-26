@@ -66,8 +66,9 @@ export default async function handler(req, res) {
       const rows = await databaseRequest(auth, 'investigations', {
         method: 'PATCH', query: `id=eq.${input.id}`, body: values,
       })
-      const auditRecorded = rows?.[0] ? await recordInvestigationEvent(auth, rows[0].id, 'updated', { title: rows[0].title }) : false
-      return reply(res, 200, { investigation: rows?.[0] || null, audit_recorded: auditRecorded })
+      if (!rows?.[0]) return reply(res, 404, { error: 'Investigation was not found.' })
+      const auditRecorded = await recordInvestigationEvent(auth, rows[0].id, 'updated', { title: rows[0].title })
+      return reply(res, 200, { investigation: rows[0], audit_recorded: auditRecorded })
     }
     const rows = await databaseRequest(auth, 'investigations', {
       method: 'POST', body: { ...values, owner_id: auth.user.id },

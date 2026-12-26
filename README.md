@@ -97,7 +97,7 @@ Before deploying a preview:
 1. Confirm the branch CI workflow passes on Node.js 26.
 2. Confirm the dedicated Supabase project's migration history and apply only approved, unapplied migrations.
 3. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the exact `APP_ORIGIN` for the preview domain.
-4. Configure Supabase Auth redirect URLs and TOTP verification.
+4. Configure Supabase Auth redirect URLs and TOTP verification. Production uses the exact `APP_ORIGIN`; Vercel Preview deployments are restricted to their platform-provided `VERCEL_URL` origin.
 5. Test `/api/health`, sign-in, session refresh, MFA, two-account ownership isolation, file upload/finalization/download, search, audit and report generation.
 
 Do not point a public production domain at the app until live RLS/BOLA, storage cleanup, recovery and backup tests pass. Deployment has not been performed as part of this branch work.

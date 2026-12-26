@@ -133,9 +133,9 @@ Use at least two separate test accounts (Account A and Account B).
 - Confirm storage cleanup succeeds or is surfaced as pending for operator action.
 
 ### Processing and analysis
-- Process TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV.
-- Reject unsupported PDF/image/audio/video/ZIP processing with an explicit message.
-- Verify extracted line references, search snippets and source IDs against the original file.
+- Process TXT, LOG, CSV, JSON, Markdown, XML, HTML, TSV, PDF, DOCX and XLSX. PDF extraction is best-effort; scanned PDFs and supported images require the optional OCR path.
+- Reject unsupported image/audio/video/ZIP native processing with an explicit message; offer OCR only for verified PDF/JPEG/PNG/WebP files within the 1 MiB provider cap and after explicit user consent.
+- Verify source IDs and extracted-text line locators against the original file. A line locator refers to the extracted text stream, not necessarily the original PDF page or a certified document line number.
 - Verify Q&A cites only returned evidence IDs and falls back safely if AI is disabled or unavailable.
 - Verify timeline and contradiction results are labelled as candidates requiring manual review.
 

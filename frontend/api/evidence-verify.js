@@ -1,5 +1,6 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
-import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+impor    if (!(await requireAal2(auth))) return reply(res, 403, { error: 'AAL2 multi-factor authentication is required for this operation.' })
+t { createHash, timingSafeEqual } from 'node:crypto'
+import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
 const BUCKET = 'forensic-evidence'
 export default async function handler(req, res) {

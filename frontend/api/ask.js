@@ -1,0 +1,32 @@
+import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
+  const auth = await authenticate(req)
+  if (auth.error) return reply(res, auth.status, { error: auth.error })
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim() : ''
+  if (question.length < 2 || question.length > 300) {
+    return reply(res, 400, { error: 'Question must contain between 2 and 300 characters.' })
+  }
+  try {
+    const results = await databaseRequest(auth, 'rpc/search_evidence', {
+      method: 'POST',
+      body: { p_query: question, p_limit: 8 },
+    })
+    const sources = (results || []).map(row => ({
+      id: row.evidence_id,
+      name: row.evidence_name,
+      fileName: row.file_name,
+      type: row.evidence_type,
+      sha256: row.sha256,
+      excerpt: row.snippet,
+      relevance: row.relevance,
+    }))
+    const answer = sources.length
+      ? `I found ${sources.length} indexed evidence source(s) matching your question. The excerpts below are retrieved from your verified evidence records; they are not, by themselves, proof of a conclusion. Compare the original files and surrounding context before drawing findings.`
+      : 'No indexed evidence matched this question. Upload and process supported text files (TXT, LOG, CSV or JSON), or search using different terms. No conclusion can be established from the current index.'
+    return reply(res, 200, { question, answer, sources, mode: 'source-retrieval' })
+  } catch (error) {
+    return reply(res, error.status || 503, safeError(error))
+  }
+}

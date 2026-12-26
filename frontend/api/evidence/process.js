@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         method: 'POST',
         body: {
           owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
-          event_type: 'viewed',
+          event_type: 'processed',
           details: { note: 'Verified text evidence was processed and indexed for search.', characters: normalized.length, truncated: wasTruncated },
         },
       })

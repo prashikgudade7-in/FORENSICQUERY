@@ -48,7 +48,16 @@ The repository currently contains these migrations in timestamp order:
 9. `20261226165000_atomic_evidence_registration.sql`
 10. `20261226170000_ocr_chain_of_custody.sql`
 
-**Live migration-history blocker:** the connected Supabase project reports an applied migration `20261226122249 forensicquery_production_foundation`, but the exact matching migration file is not present in the repository. The pending local migrations `20261226000300`–`20261226000900` also predate that remote version even though they depend on its tables. The remote migration-history table retains the exact baseline SQL statements, so recover the applied baseline with the Supabase CLI, then create replacement migrations with `supabase migration new` at timestamps after `20261226131623` and move the pending SQL into those newly generated files. Remove the old un-applied timestamped files only after verifying the replacement sequence. Do not run `supabase db push` blindly. Inspect the generated diff and use the CLI's migration repair workflow only when the history comparison requires it. The current project already has real tables and evidence data; never reset it to make migration history appear clean.
+**Live migration-history blocker:** the connected Supabase project reports an applied migration `20261226122249 forensicquery_production_foundation`, but the exact matching migration file is not present in the repository. The pending local migrations `20261226000300`–`20261226000900` also predate that remote version even though they depend on its tables.
+
+Recover the applied baseline without changing the remote database:
+1. Initialize the repository's Supabase CLI configuration with `supabase init` if `supabase/config.jsonc` is absent.
+2. Authenticate and link the CLI to project `cjanftoyzolnhpozipgt`.
+3. Run `supabase migration fetch --remote` to fetch the already-applied migration files from the remote history table. Inspect the recovered `20261226122249` and the existing `20261226131623` files against the repository; do not overwrite local files without reviewing the diff.
+4. Create replacement files for the un-applied security/lifecycle/search/audit/rate-limit migrations using `supabase migration new <name>`, so their generated timestamps are after `20261226131623`. Move each original SQL body into its corresponding newly generated file, preserve dependency order, then remove the old un-applied timestamped files.
+5. Run `supabase migration list --remote` and inspect the local/remote diff. Do not run `supabase db push` until the sequence is correct and a recoverable backup is confirmed.
+
+The official `supabase migration fetch` command retrieves migration files from the history table; unlike `supabase pull`/ `db pull`, it does not run a schema diff or update the remote migration history. Use the CLI's migration repair workflow only if the final list shows a genuine history mismatch. The current project already has real tables and evidence data; never reset it to make migration history appear clean.
 
 The live project was inspected read-only on 2026-12-26. The missing schema dependencies and storage-policy gaps are listed in `docs/LIVE_STAGING_AUDIT.md`. Apply the missing security, lifecycle, search, audit, rate-limit and OCR migrations to staging only after migration-history reconciliation, backup and review.
 

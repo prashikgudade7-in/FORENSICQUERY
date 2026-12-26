@@ -64,3 +64,15 @@ test('accepts valid UTF-8 replacement characters while rejecting malformed byte 
     mimeType: 'text/plain',
   }), /content does not match/)
 })
+
+test('accepts Markdown XML HTML and TSV as validated UTF-8 text', () => {
+  const cases = [
+    ['notes.md', 'text/markdown', '# Case notes'],
+    ['records.xml', 'application/xml', '<record>entry</record>'],
+    ['page.html', 'text/html', '<p>entry</p>'],
+    ['events.tsv', 'text/tab-separated-values', 'time\tactor\tevent'],
+  ]
+  for (const [fileName, mimeType, value] of cases) {
+    assert.doesNotThrow(() => inspectEvidenceBytes({ bytes: Buffer.from(value), fileName, mimeType }))
+  }
+})

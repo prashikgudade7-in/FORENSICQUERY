@@ -11,10 +11,28 @@ ALTER TABLE public.evidence_records
   ADD CONSTRAINT evidence_records_ocr_text_length_check
   CHECK (ocr_text IS NULL OR char_length(ocr_text) <= 200000);
 
+-- Include OCR output in the same owner-scoped full-text index as native extraction.
+DROP INDEX IF EXISTS public.evidence_search_vector_idx;
+ALTER TABLE public.evidence_records DROP COLUMN IF EXISTS search_vector;
+ALTER TABLE public.evidence_records
+  ADD COLUMN search_vector tsvector
+  GENERATED ALWAYS AS (
+    setweight(to_tsvector('english', coalesce(name, '')), 'A') ||
+    setweight(to_tsvector('english', coalesce(source, '')), 'B') ||
+    setweight(to_tsvector('english', coalesce(description, '')), 'B') ||
+    setweight(to_tsvector('english', coalesce(extracted_text, '')), 'C') ||
+    setweight(to_tsvector('english', coalesce(ocr_text, '')), 'C')
+  ) STORED;
+CREATE INDEX evidence_search_vector_idx
+  ON public.evidence_records USING gin (search_vector);
+
 ALTER TABLE public.evidence_events
   ADD COLUMN IF NOT EXISTS chain_sequence bigint,
   ADD COLUMN IF NOT EXISTS previous_event_hash text,
   ADD COLUMN IF NOT EXISTS event_hash text;
+
+CREATE INDEX IF NOT EXISTS evidence_events_actor_id_idx
+  ON public.evidence_events (actor_id);
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
@@ -161,12 +179,33 @@ AS $$
 BEGIN
   IF OLD.storage_path IS NOT NULL AND (
     NEW.storage_path IS DISTINCT FROM OLD.storage_path
-    OR NEW.sha256 IS DISTINCT FROM OLD.sha256
     OR NEW.file_name IS DISTINCT FROM OLD.file_name
-    OR NEW.file_size IS DISTINCT FROM OLD.file_size
-    OR NEW.mime_type IS DISTINCT FROM OLD.mime_type
   ) THEN
-    RAISE EXCEPTION 'Stored evidence file metadata is immutable. Register a new evidence record for a replacement.';
+    RAISE EXCEPTION 'Stored evidence object path and filename are immutable.';
+  END IF;
+
+  -- The server may finalize a pending upload exactly once with its measured
+  -- byte size, MIME type and SHA-256 digest. After verification, those fields
+  -- cannot be changed through the application role.
+  IF OLD.storage_path IS NOT NULL
+     AND OLD.upload_status = 'verified'
+     AND (
+       NEW.sha256 IS DISTINCT FROM OLD.sha256
+       OR NEW.file_size IS DISTINCT FROM OLD.file_size
+       OR NEW.mime_type IS DISTINCT FROM OLD.mime_type
+     ) THEN
+    RAISE EXCEPTION 'Verified evidence file metadata is immutable. Register a new evidence record for a replacement.';
+  END IF;
+
+  IF OLD.storage_path IS NOT NULL
+     AND OLD.upload_status = 'upload_pending'
+     AND (
+       NEW.sha256 IS DISTINCT FROM OLD.sha256
+       OR NEW.file_size IS DISTINCT FROM OLD.file_size
+       OR NEW.mime_type IS DISTINCT FROM OLD.mime_type
+     )
+     AND NOT (NEW.upload_status = 'verified' AND NEW.file_verified_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'Pending upload metadata can only be finalized by server verification.';
   END IF;
   RETURN NEW;
 END;
@@ -176,3 +215,98 @@ DROP TRIGGER IF EXISTS evidence_file_metadata_immutable ON public.evidence_recor
 CREATE TRIGGER evidence_file_metadata_immutable
 BEFORE UPDATE ON public.evidence_records
 FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_file_metadata_replacement();
+
+
+-- Return the first indexed-text line matching the same full-text query.
+-- Metadata-only matches and cross-line-only matches intentionally have no line.
+DROP FUNCTION IF EXISTS public.search_evidence(text, integer);
+CREATE FUNCTION public.search_evidence(
+  p_query text,
+  p_limit integer DEFAULT 20
+)
+RETURNS TABLE (
+  evidence_id uuid,
+  evidence_name text,
+  file_name text,
+  evidence_type text,
+  sha256 text,
+  snippet text,
+  relevance real,
+  line_number integer,
+  extraction_method text
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  WITH query_data AS (
+    SELECT websearch_to_tsquery('english', left(trim(coalesce(p_query, '')), 300)) AS query
+  ),
+  matched AS (
+    SELECT
+      e.*,
+      q.query,
+      CASE
+        WHEN coalesce(e.extracted_text, '') <> ''
+          AND to_tsvector('english', e.extracted_text) @@ q.query
+          THEN e.extracted_text
+        WHEN coalesce(e.ocr_text, '') <> ''
+          AND to_tsvector('english', e.ocr_text) @@ q.query
+          THEN e.ocr_text
+        ELSE coalesce(e.description, e.source, e.name)
+      END AS source_text,
+      CASE
+        WHEN coalesce(e.extracted_text, '') <> ''
+          AND to_tsvector('english', e.extracted_text) @@ q.query THEN 'native'
+        WHEN coalesce(e.ocr_text, '') <> ''
+          AND to_tsvector('english', e.ocr_text) @@ q.query THEN 'ocr'
+        ELSE 'metadata'
+      END AS source_kind
+    FROM public.evidence_records e
+    CROSS JOIN query_data q
+    WHERE auth.uid() IS NOT NULL
+      AND length(trim(coalesce(p_query, ''))) BETWEEN 2 AND 300
+      AND e.owner_id = auth.uid()
+      AND e.archived_at IS NULL
+      AND e.search_vector @@ q.query
+  ),
+  snippets AS (
+    SELECT
+      m.*,
+      ts_headline(
+        'english',
+        left(coalesce(m.source_text, ''), 20000),
+        m.query,
+        'StartSel=[[, StopSel=]], MaxFragments=2, MinWords=8, MaxWords=35'
+      ) AS source_snippet,
+      ts_rank_cd(m.search_vector, m.query)::real AS source_relevance
+    FROM matched m
+  )
+  SELECT
+    l.id,
+    l.name,
+    l.file_name,
+    l.evidence_type,
+    l.sha256,
+    l.source_snippet,
+    l.source_relevance,
+    CASE
+      WHEN l.source_kind IN ('native', 'ocr') THEN (
+        SELECT source_line.ordinality::integer
+        FROM regexp_split_to_table(l.source_text, E'\n') WITH ORDINALITY
+          AS source_line(line_text, ordinality)
+        WHERE to_tsvector('english', source_line.line_text) @@ l.query
+        ORDER BY source_line.ordinality
+        LIMIT 1
+      )
+      ELSE NULL
+    END AS line_number,
+    l.source_kind
+  FROM snippets l
+  ORDER BY l.source_relevance DESC, l.created_at DESC
+  LIMIT least(greatest(coalesce(p_limit, 20), 1), 50);
+$$;
+
+REVOKE ALL ON FUNCTION public.search_evidence(text, integer) FROM public;
+GRANT EXECUTE ON FUNCTION public.search_evidence(text, integer) TO authenticated;

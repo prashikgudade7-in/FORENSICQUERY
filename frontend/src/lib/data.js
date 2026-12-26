@@ -1,83 +1,134 @@
-import { restoreSession } from './auth.js'
-const csrf = { 'X-FQ-CSRF': '1' }
-let refreshing = null
-async function request(path,method='GET',body,retried=false){
-  const response=await fetch(path,{
-    method,credentials:'same-origin',
-    headers:{...csrf,...(body?{'Content-Type':'application/json'}:{})},
-    ...(body?{body:JSON.stringify(body)}:{}),
-  })
-  const payload=await response.json().catch(()=>({}))
-  if(response.status===401&&!retried){
-    refreshing=refreshing||restoreSession().finally(()=>{refreshing=null})
-    await refreshing
-    return request(path,method,body,true)
+import { getCsrfToken, refreshSession } from './auth.js'
+
+async function request(path, method = 'GET', body) {
+  const send = async () => {
+    const headers = {}
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers['X-CSRF-Token'] = await getCsrfToken()
+    return fetch(path, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
   }
-  if(!response.ok)throw new Error(payload.error||'The FORENSICQUERY API request failed.')
+  let response = await send()
+  if (response.status === 401) {
+    try {
+      const session = await refreshSession()
+      if (session?.user) response = await send()
+    } catch { /* Preserve the original API authentication error. */ }
+  }
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) { const error = new Error(payload.error || 'The FORENSICQUERY API request failed.'); error.status = response.status; throw error }
   return payload
 }
-const mapInvestigation=row=>({id:row.id,title:row.title,type:row.category,status:row.status,description:row.description||'',createdAt:row.created_at,updatedAt:row.updated_at})
-const mapEvidence=row=>({id:row.id,caseId:row.investigation_id||'',name:row.name,type:row.evidence_type,source:row.source||'',description:row.description||'',integrity:row.integrity_label||'Unverified',createdAt:row.created_at,updatedAt:row.updated_at,file:row.file_name?{name:row.file_name,size:row.file_size||0,type:row.mime_type||'',sha256:row.sha256||'',storagePath:row.storage_path||'',extractedText:row.ocr_text||row.extracted_text||'',nativeExtractedText:row.extracted_text||'',ocrStatus:row.ocr_status||'not_run',extractionMethod:row.extraction_method||'native',hashedAt:row.created_at}:null})
-export async function loadAuditEvents(){
-  const result=await request('/api/evidence-events')
-  return (result.events||[]).map(row=>({id:row.id,evidenceId:row.evidence_id||null,actorId:row.actor_id||null,type:row.event_type,details:row.details||{},createdAt:row.created_at,chainSequence:row.chain_sequence??null,previousEventHash:row.previous_event_hash||null,eventHash:row.event_hash||null}))
+
+const mapInvestigation = row => ({
+  id: row.id, title: row.title, type: row.category, status: row.status,
+  description: row.description || '', createdAt: row.created_at, updatedAt: row.updated_at,
+})
+const mapEvidence = row => ({
+  id: row.id, caseId: row.investigation_id || '', name: row.name,
+  type: row.evidence_type, source: row.source || '', description: row.description || '',
+  integrity: row.integrity_label || 'Unverified', uploadStatus: row.upload_status || 'metadata_only', processingStatus: row.processing_status || 'not_processed', createdAt: row.created_at, updatedAt: row.updated_at,
+  file: row.file_name ? { name: row.file_name, size: row.file_size || 0, type: row.mime_type || '', sha256: row.sha256 || '', hashedAt: row.file_verified_at || row.created_at, extractedText: row.ocr_text || row.extracted_text || '', nativeExtractedText: row.extracted_text || '', ocrStatus: row.ocr_status || 'not_run', extractionMethod: row.extraction_method || 'native' } : null,
+})
+
+export async function loadWorkspace() {
+  const [cases, evidence, audit] = await Promise.all([
+    request('/api/investigations'), request('/api/evidence'), request('/api/audit'),
+  ])
+  const activity = (audit.events || []).map(event => ({
+    id: event.id,
+    title: ({ registered: 'Evidence registered', viewed: 'Evidence viewed', processed: 'Evidence processed', exported: 'Evidence exported', hash_checked: 'Evidence integrity checked', transferred: 'Evidence transferred', note_added: 'Evidence note added', archived: 'Evidence archived', metadata_updated: 'Evidence metadata updated', created: 'Investigation created', updated: 'Investigation updated', deleted: 'Investigation deleted', report_generated: 'Report generated' })[event.event_type] || 'Workspace activity',
+    detail: typeof event.details?.note === 'string'
+      ? event.details.note
+      : (typeof event.details?.title === 'string'
+        ? event.details.title
+        : (event.event_type === 'report_generated'
+          ? `Investigations: ${event.details?.investigation_count ?? 0} · Evidence: ${event.details?.evidence_count ?? 0}`
+          : (event.details?.target_investigation_id || event.event_type.replaceAll('_', ' ')))),
+    time: event.created_at,
+    evidenceId: event.evidence_id,
+    investigationId: event.investigation_id,
+    actorId: event.actor_id,
+    chainSequence: event.chain_sequence ?? null,
+    previousEventHash: event.previous_event_hash || null,
+    eventHash: event.event_hash || null,
+  }))
+  return { cases: (cases.investigations || []).map(mapInvestigation), evidence: (evidence.evidence || []).map(mapEvidence), activity }
 }
-export async function loadWorkspace(){
-  const [cases,evidence,auditEvents]=await Promise.all([request('/api/investigations'),request('/api/evidence'),loadAuditEvents()])
-  return {cases:(cases.investigations||[]).map(mapInvestigation),evidence:(evidence.evidence||[]).map(mapEvidence),auditEvents}
-}
-export async function saveInvestigation(data,id){
-  const result=await request('/api/investigations',id?'PATCH':'POST',{title:data.title,category:data.type,status:data.status,description:data.description,...(id?{id}:{})})
-  if(!result.investigation)throw new Error('Investigation not found or access denied.')
-  return mapInvestigation(result.investigation)
-}
-export async function deleteInvestigation(id){return request('/api/investigations','DELETE',{id})}
-export async function saveEvidence(data,id){
-  const result=await request('/api/evidence',id?'PATCH':'POST',{
-    name:data.name,evidence_type:data.type,investigation_id:data.caseId||null,source:data.source,description:data.description,
-    sha256:data.file?.sha256||null,file_name:data.file?.name||null,file_size:data.file?.size??null,mime_type:data.file?.type||(data.file?.name?MIME_BY_EXTENSION[data.file.name.split('.').pop()?.toLowerCase()]:null)||null,...(id?{id}:{})
+export async function saveInvestigation(data, id) {
+  const result = await request('/api/investigations', id ? 'PATCH' : 'POST', {
+    title: data.title, category: data.type, status: data.status, description: data.description, ...(id ? { id } : {}),
   })
-  if(!result.evidence)throw new Error('Evidence not found or access denied.')
-  return mapEvidence(result.evidence)
+  if (!result.investigation) throw new Error('The investigation was not saved. Check access permissions and try again.')
+  return { ...mapInvestigation(result.investigation), auditRecorded: result.audit_recorded !== false }
 }
-export async function archiveEvidence(id){return request('/api/evidence','DELETE',{id})}
-
-const MIME_BY_EXTENSION = {
-  pdf:'application/pdf',txt:'text/plain',log:'text/plain',csv:'text/csv',json:'application/json',
-  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',wav:'audio/wav',mp3:'audio/mpeg',
-  mp4:'video/mp4',zip:'application/zip',
-  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-}
-export async function uploadEvidenceFile(id,file){
-  const extension = file.name.split('.').pop()?.toLowerCase()
-  const mime = MIME_BY_EXTENSION[extension]
-  if(!mime) throw new Error('Unsupported file extension.')
-  const send = () => fetch('/api/evidence-file',{
-    method:'POST',credentials:'same-origin',
-    headers:{...csrf,'X-FQ-Evidence-Id':id,'X-FQ-File-Name':encodeURIComponent(file.name),'Content-Type':mime},
-    body:file,
+export async function deleteInvestigation(id) { return request('/api/investigations', 'DELETE', { id }) }
+export async function saveEvidence(data, id) {
+  const result = await request('/api/evidence', id ? 'PATCH' : 'POST', {
+    name: data.name, evidence_type: data.type, investigation_id: data.caseId || null,
+    source: data.source, description: data.description, ...(id ? { id } : {}),
   })
-  let response = await send()
-  if(response.status===401){
-    refreshing=refreshing||restoreSession().finally(()=>{refreshing=null})
-    await refreshing
-    response=await send()
-  }
-  const payload=await response.json().catch(()=>({}))
-  if(!response.ok) throw new Error(payload.error||'Evidence file upload failed.')
-  return payload.file
+  if (!result.evidence) throw new Error('The evidence record was not saved. Check access permissions and try again.')
+  return { ...mapEvidence(result.evidence), auditRecorded: result.audit_recorded !== false }
 }
-export async function getEvidenceDownload(id){
-  const result=await request('/api/evidence-download','POST',{id})
-  return result
+export async function archiveEvidence(id) { return request('/api/evidence', 'DELETE', { id }) }
+
+export async function createEvidenceUpload(data) {
+  return request('/api/evidence/upload-intent', 'POST', {
+    name: data.name, evidence_type: data.type, investigation_id: data.caseId || null,
+    source: data.source, description: data.description,
+    file_name: data.uploadFile.name, file_size: data.uploadFile.size, mime_type: data.uploadFile.type,
+  })
+}
+export async function finalizeEvidenceUpload(id) {
+  const result = await request('/api/evidence/finalize', 'POST', { id })
+  if (!result.evidence) throw new Error('The uploaded file could not be verified.')
+  return { ...mapEvidence(result.evidence), auditRecorded: result.audit_recorded !== false }
+}
+export async function getEvidenceDownload(id, purpose = 'download') {
+  return request('/api/evidence/download', 'POST', { id, purpose })
 }
 
-export async function runEvidenceOcr(id){return request('/api/evidence-ocr','POST',{id})}
-export async function verifyEvidenceIntegrity(id){return request('/api/evidence-verify','POST',{id})}
+export async function getEvidenceTextPreview(id) {
+  const params = new URLSearchParams({ id })
+  return request('/api/evidence/preview-text?' + params.toString())
+}
 
-export async function getMfaStatus(){return request('/api/mfa')}
-export async function mfaAction(action,payload={}){return request('/api/mfa','POST',{action,...payload})}
-export async function removeMfaFactor(factorId){return request('/api/mfa','DELETE',{action:'unenroll',factorId})}
+export async function runEvidenceOcr(id) {
+  return request('/api/evidence/ocr', 'POST', { id, external_processing_consent: true })
+}
 
-export async function verifyEvidenceChain(){return request('/api/evidence-chain-verify','POST',{})}
+export async function verifyEvidenceIntegrity(id) {
+  return request('/api/evidence/verify', 'POST', { id })
+}
+
+export async function verifyEvidenceChain() {
+  return request('/api/evidence/chain-verify', 'POST', {})
+}
+
+export async function processEvidence(id) {
+  return request('/api/evidence/process', 'POST', { id })
+}
+export async function searchEvidence(query) {
+  const params = new URLSearchParams({ q: query })
+  return request('/api/evidence/search?' + params.toString())
+}
+export async function askEvidence(question) {
+  return request('/api/ask', 'POST', { question })
+}
+
+export async function loadTimeline() {
+  return request('/api/analysis/timeline')
+}
+export async function loadContradictions() {
+  return request('/api/analysis/contradictions')
+}
+
+export async function recordReportGeneration(counts) {
+  return request('/api/reports/audit', 'POST', counts)
+}

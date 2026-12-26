@@ -1,62 +1,59 @@
-try { localStorage.removeItem('forensicquery-auth-v1') } catch {}
-let currentUser = null
-const CSRF_HEADER = { 'X-FQ-CSRF': '1' }
+let csrfToken = ''
+let refreshPromise = null
 
-async function api(path, body) {
+export const authConfigured = true
+
+async function api(path, options = {}) {
   const response = await fetch(path, {
-    method: body ? 'POST' : 'GET',
-    credentials: 'same-origin',
-    headers: { ...CSRF_HEADER, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    credentials: 'same-origin', cache: 'no-store', ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
   })
   const data = await response.json().catch(() => ({}))
+  if (data.csrfToken) csrfToken = data.csrfToken
   if (!response.ok) throw new Error(data.error || 'Authentication request failed.')
   return data
 }
-export const authConfigured = true
-export async function restoreSession() {
-  const data = await api('/api/auth')
-  currentUser = data.user || null
-  if (!currentUser) return null
-  const assurance = await api('/api/mfa')
-  if (assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2') {
-    const factor = (assurance.factors || []).find(item => item.factor_type === 'totp' && item.status === 'verified')
-    if (!factor) return { user: currentUser }
-    const challenge = await api('/api/mfa', { action: 'challenge', factorId: factor.id })
-    return { user: currentUser, needsMfa: true, factorId: factor.id, challengeId: challenge.challenge.id }
-  }
-  return { user: currentUser }
-}
+
+function csrfHeaders() { return { 'X-CSRF-Token': csrfToken } }
+
 export async function signIn(email, password) {
-  const data = await api('/api/auth', { action: 'signin', email: email.trim().toLowerCase(), password })
-  currentUser = data.user || null
-  if (!currentUser) throw new Error('The server did not return an authenticated user.')
-  const assurance = await api('/api/mfa')
-  if (assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2') {
-    const factor = (assurance.factors || []).find(item => item.factor_type === 'totp' && item.status === 'verified')
-    if (!factor) throw new Error('MFA is required but no verified authenticator factor is available.')
-    const challenge = await api('/api/mfa', { action: 'challenge', factorId: factor.id })
-    return { user: currentUser, needsMfa: true, factorId: factor.id, challengeId: challenge.challenge.id }
-  }
-  return { user: currentUser }
+  const data = await api('/api/auth/signin', { method: 'POST', body: JSON.stringify({ email, password }) })
+  if (!data.user) throw new Error('Sign-in did not return an authenticated user.')
+  return { user: data.user }
 }
 export async function signUp(email, password) {
-  const data = await api('/api/auth', { action: 'signup', email: email.trim().toLowerCase(), password })
-  currentUser = data.user || null
-  return { session: currentUser ? { user: currentUser } : null, user: currentUser, needsEmailConfirmation: data.needsEmailConfirmation }
+  const data = await api('/api/auth/signup', { method: 'POST', body: JSON.stringify({ email, password }) })
+  return { session: data.user ? { user: data.user } : null, user: data.user || null, confirmationRequired: data.confirmationRequired }
 }
-export async function signOut() {
-  try { await api('/api/auth', { action: 'logout' }) } finally { currentUser = null }
+export async function restoreSession() {
+  const data = await api('/api/auth/session')
+  return data.user ? { user: data.user, aal: data.aal, mfaRequired: data.mfaRequired, mfaSetupRequired: data.mfaSetupRequired } : null
 }
 export async function refreshSession() {
-  const data = await api('/api/auth', { action: 'refresh' })
-  currentUser = data.user || null
-  return currentUser ? { user: currentUser } : null
+  if (!refreshPromise) refreshPromise = restoreSession().finally(() => { refreshPromise = null })
+  return refreshPromise
 }
-export function getCurrentUser() { return currentUser }
-
-export async function completeMfaLogin(factorId, challengeId, code) {
-  const result = await api('/api/mfa', { action: 'verify', factorId, challengeId, code })
-  if (!result.verified || result.currentLevel !== 'aal2') throw new Error('The authenticator challenge did not establish AAL2.')
-  return { user: currentUser }
+export async function signOut() {
+  try {
+    await getCsrfToken()
+    await api('/api/auth/signout', { method: 'POST', headers: csrfHeaders() })
+  } finally { csrfToken = '' }
+}
+export async function getCsrfToken() {
+  if (!csrfToken) await restoreSession()
+  if (!csrfToken) throw new Error('Could not establish a secure request token. Refresh and retry.')
+  return csrfToken
+}
+export async function loadMfaStatus() { return api('/api/auth/mfa') }
+export async function enrollMfa() {
+  await getCsrfToken()
+  return api('/api/auth/mfa', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ action: 'enroll' }) })
+}
+export async function challengeMfa(factorId) {
+  await getCsrfToken()
+  return api('/api/auth/mfa', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ action: 'challenge', factorId }) })
+}
+export async function verifyMfa(factorId, challengeId, code) {
+  await getCsrfToken()
+  return api('/api/auth/mfa', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ action: 'verify', factorId, challengeId, code }) })
 }

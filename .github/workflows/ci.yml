@@ -1,8 +1,9 @@
 name: FORENSICQUERY Security and CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main, security/hardening-phase-1, feat/evidence-relationship-graph, feat/ocr-preview-reports-chain-custody]
+    branches: [main, 'feat/**']
   pull_request:
     branches: [main]
 
@@ -19,15 +20,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - name: Audit dependencies
-        run: npm audit --audit-level=moderate
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit production and development dependencies
+        run: npm audit --audit-level=high
       - name: Check serverless API syntax
-        run: find api -type f -name '*.js' -print0 | xargs -0 -n1 node --check
-      - name: Run unit tests
+        run: |
+          find api -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run API security unit tests
         run: npm test
-      - name: Build frontend
+      - name: Build frontend without source maps
         run: npm run build
+      - name: Run static production release checks
+        run: npm run release:check

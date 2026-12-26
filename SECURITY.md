@@ -1,34 +1,40 @@
-# FORENSICQUERY security baseline
+# FORENSICQUERY security policy
 
-## Implemented in this branch
-- Browser auth tokens removed from localStorage. Auth is proxied through same-origin API routes and held in Secure, HttpOnly, SameSite=Lax cookies.
-- All API requests require a same-origin Origin check and the `X-FQ-CSRF: 1` header. No cross-origin CORS allowlist is enabled.
-- Authenticated investigations requests are limited to 60 per user per minute and evidence requests to 30 per user per minute using a database-backed atomic counter. Supabase Auth retains its platform-side sign-in/sign-up rate limits.
-- API data access uses a fixed table allowlist and server-controlled Supabase URL/key. No service-role key is used.
-- API errors are sanitized; credentials, request bodies, and tokens must never be logged.
-- Vercel security headers include CSP, HSTS, frame denial, nosniff, referrer and permissions policies.
-- Production source maps are disabled in Vite.
-- Investigation/evidence row access remains owner-scoped by RLS. Evidence update policies also validate linked investigation ownership.
-- Supabase Auth handles password hashing and account authentication; application code never stores or hashes passwords.
-- GitHub CodeQL and Dependabot configuration added.
+## Reporting a vulnerability
 
-## Required deployment configuration
-- Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel for Production, Preview and Development. Never configure a service-role/secret key in the browser or this app's runtime.
-- Use HTTPS only. The `__Host-` cookies require Secure, Path=/, and no Domain attribute.
-- Configure Supabase Auth site URL and redirect allowlist to the exact production and preview origins in use.
-- Enable MFA (TOTP) in Supabase Auth policy/dashboard and add an application MFA enrollment/challenge flow before describing the product as MFA-protected.
-- Use a managed edge/WAF rate-limit policy for `/api/auth`, `/api/investigations`, and `/api/evidence`. Supabase Auth's own limits apply to password endpoints; application-wide distributed rate limiting is not implemented by an in-memory counter.
-- Enable GitHub secret scanning and push protection in repository settings if available on the repository plan.
-- Configure a verified webhook secret and signature validation before adding any webhook endpoint. No webhook endpoint currently exists.
-- The current feature only reads a selected local file for browser-side hashing; it does not upload file bytes. The API validates the submitted file metadata against an extension/MIME allowlist and 25 MB cap, but that is not equivalent to validating uploaded bytes. Before enabling uploads, enforce server-side magic-byte inspection, random object names, private bucket paths, malware scanning where practical, and signed download URLs. Never trust client-provided MIME or hash metadata.
-- No user-controlled URL is fetched by the current API. If URL import is introduced, use strict host allowlists, block private/link-local/reserved IP ranges, validate redirects and DNS resolution, and enforce outbound network controls to prevent SSRF.
-- Supabase Auth hashes passwords. Do not add custom password storage. Configure strong password policy and MFA in Supabase Auth.
-- Review dependency audit alerts and update packages via Dependabot; do not use `npm audit fix --force` without reviewing breaking changes.
+Do not publish exploitable details in a public issue. Use GitHub's private vulnerability reporting / Security Advisories for this repository. Include the affected commit, endpoint or component, reproduction conditions, and impact. Do not include real investigation files, personal data, credentials, access tokens, or production evidence.
 
-## Verification still required
-- Cross-account tests using two separate test users for every CRUD route and storage object.
-- Automated XSS/CSRF/BOLA tests and a production CSP report-only rollout review.
-- Distributed rate-limit verification at the edge.
-- MFA enrollment, challenge, recovery and enforcement tests.
-- File upload/download security tests before implementing storage access.
-- Secret scanning, webhook verification (when applicable), and production log review.
+## Implemented controls
+
+- Same-origin serverless API routing with CSRF and Origin checks.
+- Supabase Auth sessions stored in HttpOnly cookies; no Supabase access token in browser localStorage.
+- Protected API requests require an AAL2 session.
+- Supabase publishable key only; no service-role key in browser or application API configuration.
+- Authenticated database requests use the user's JWT and owner-scoped RLS.
+- Database-backed, per-user API rate limiting with fail-closed behavior.
+- Private evidence Storage with owner-scoped object paths and short-lived signed URLs.
+- Server-side file signature/MIME validation, 6 MiB upload cap and SHA-256 digest calculation.
+- Verified file objects are immutable through normal application operations.
+- Server-side text extraction is bounded; PDF and Office extraction is best-effort.
+- Optional OCR sends a user-selected PDF/image to OCR.space only after an explicit UI confirmation; 1 MiB limit in this integration.
+- Evidence events can use a per-owner SHA-256 hash chain after the root custody migration is applied.
+- Vercel CSP and other security headers; source maps disabled for production builds.
+- GitHub Actions dependency audit, route syntax checks, test suite and production build; CodeQL and Dependabot configured.
+
+## Important limitations
+
+- A file signature check is not malware scanning, quarantine, or complete parser validation.
+- The PDF parser is best-effort and does not support every PDF object/compression feature.
+- OCR may misread text. Always compare OCR output with the original.
+- The application hash chain is tamper-evident for normal application writes, not a trusted timestamping authority or legally certified forensic chain of custody. A privileged database administrator can alter database state.
+- Automated contradiction and timeline outputs are review candidates, not validated findings.
+- Live cross-account authorization tests, backup/restore tests, and production-domain acceptance tests remain required before production use.
+- The connected Supabase migration history and Vercel runtime configuration must be reconciled using the production runbook before a release.
+
+## Security expectations
+
+- Never commit secrets, API keys, access tokens, service-role keys, production database URLs with credentials, or real evidence.
+- Keep OCR and AI provider keys server-side only.
+- Use synthetic evidence in development and staging.
+- Do not disable RLS, CSRF, AAL2, or Storage owner checks to work around errors.
+- Do not describe the application as a certified forensic platform until independent security, legal and forensic validation is complete.

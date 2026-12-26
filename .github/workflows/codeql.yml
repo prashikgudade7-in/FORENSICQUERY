@@ -1,7 +1,7 @@
 name: CodeQL Security Analysis
 on:
   push:
-    branches: [main, feat/supabase-auth-foundation, security/hardening-phase-1]
+    branches: [main, 'feat/**']
   pull_request:
     branches: [main]
   schedule:

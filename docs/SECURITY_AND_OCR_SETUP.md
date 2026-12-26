@@ -1,61 +1,63 @@
 # FORENSICQUERY security and OCR setup
 
-This document describes the server-side configuration for the OCR, private preview, report, custody-chain and MFA work in this branch.
+## Supabase Auth and MFA
 
-## Required existing Supabase settings
+The API requires a Supabase access token with `aal2`. Configure TOTP MFA in Supabase Auth before testing protected workspace actions.
 
-Keep the existing server-only settings configured in Vercel:
+1. Confirm TOTP MFA is enabled in the Supabase Auth provider settings.
+2. Enrol a synthetic test account in the application's MFA flow.
+3. Verify a current authenticator code.
+4. Sign out and sign back in; confirm the app challenges for MFA.
+5. Verify AAL1 requests are rejected by the API and by restrictive database policies.
+6. Test account recovery and session revocation before production.
+7. Configure and verify Supabase Auth's built-in rate limits for password sign-in, sign-up, refresh-token and MFA verification endpoints. The application returns provider throttling as HTTP 429; per-user database rate limits additionally protect authenticated workspace APIs.
 
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY` (or the existing `SUPABASE_ANON_KEY` fallback)
-
-Do not place Supabase keys or access tokens in Vite client variables.
+The app always requires AAL2 for protected routes; there is no `FQ_REQUIRE_MFA` bypass flag.
 
 ## OCR setup
 
-1. Create an OCR.space API key from the provider's official API page.
-2. Add `OCR_SPACE_API_KEY` as a server-side Vercel environment variable for Preview and Production environments as appropriate.
-3. Redeploy the preview deployment.
-4. Upload a synthetic scanned PDF or image and use the OCR action from the Evidence Vault.
+1. Create an OCR.space API key using the provider's official account portal.
+2. Add `OCR_SPACE_API_KEY` as a server-side Vercel environment variable. Never use a `VITE_*` prefix.
+3. Deploy a protected preview after the database OCR migration is applied.
+4. Use a synthetic PDF or image no larger than 1 MiB to test the OCR action.
 
-The integration sends the private file bytes from Supabase Storage to OCR.space's HTTPS OCR endpoint. It uses OCR Engine 2, orientation detection and scaling. The OCR provider supports multi-page PDF parsing; PDF output is labelled with page markers before it is stored. The app retains the original upload and original SHA-256 digest separately from OCR output.
+The UI asks for confirmation before sending a selected private file to OCR.space. The API independently enforces ownership, verified upload state, supported MIME type and a 1 MiB byte limit. It uses OCR Engine 2 with orientation detection and scaling. OCR text is stored separately from native extraction and the original file hash.
 
-Important privacy boundary: OCR is an external processing step. The UI asks for confirmation before transmitting the file. Do not use confidential, personal, regulated, or real investigation material unless you have authority to share it with the provider and have reviewed its retention and privacy terms. OCR can misread text and is not evidence authentication. Review every result against the original document.
+OCR is an external processing step. Do not send confidential, personal, regulated or real investigation material unless you have authority to share it with the provider and have reviewed its current retention and privacy terms. OCR may misread text; compare every result against the original document.
 
-OCR requires an API key and is not available until configured. Provider request limits and accepted file sizes can differ from the app's 25 MB upload limit.
+OCR is optional. Without `OCR_SPACE_API_KEY`, the UI disables the OCR action and the original file remains stored and downloadable.
 
-## MFA and AAL2 enforcement
+## Native document extraction
 
-1. Deploy this branch preview with the latest database migration applied.
-2. Sign in and open Settings → Multi-factor authentication.
-3. Enrol a TOTP authenticator, scan the QR code or use the manual setup key, then verify a current code.
-4. Test sign-out and sign-in; the login flow should request a fresh authenticator code.
-5. Only after testing a recovery procedure, set `FQ_REQUIRE_MFA=true` as a server-side Vercel environment variable and redeploy.
+The current server-side extractor supports TXT, LOG, CSV, JSON, Markdown, XML, HTML, TSV, best-effort PDF text, DOCX and XLSX. Scanned PDFs and image-only documents require OCR. ZIP, audio and video files can be stored but are not indexed for text search.
 
-The database migration adds restrictive RLS policies that require `auth.jwt()->>'aal' = 'aal2'` for investigation/evidence writes and custody-event inserts. This also protects direct Supabase REST calls, not just the app API. Enrol and verify TOTP before attempting writes after the migration. Set `FQ_REQUIRE_MFA=true` as defence in depth so the API rejects lower-assurance requests before reaching Postgres. The setting does not replace account recovery planning.
+All uploaded files are capped at 6 MiB. DOCX/XLSX parsing is bounded by archive entry and expanded-output limits. This is not a malware scanner or a complete format validator.
 
-## Database migration
+## Evidence integrity and custody chain
 
-Apply `supabase/migrations/20261226170000_ocr_chain_of_custody.sql` to the FORENSICQUERY Supabase project before using OCR persistence, chain metadata or chain verification. This migration adds separate OCR text/status fields, creates a per-owner SHA-256-linked event sequence for new custody events, and prevents updates/deletes through the application database role.
+- SHA-256 is calculated server-side during upload finalization.
+- The verified file path and digest are immutable through normal application updates.
+- Re-verification downloads the private object and compares the actual digest with the stored digest.
+- The root migration `supabase/migrations/20261226170000_ocr_chain_of_custody.sql` adds OCR columns and a per-owner hash-linked append-only evidence-event sequence.
+- The chain verification endpoint checks the chained events for the authenticated owner. Historical events created before the migration are not retroactively chained.
 
-Historical events created before this migration are retained but are not retroactively assigned hashes. The verification RPC validates the chained events created after the migration. This application-level chain is not an external timestamping authority: a privileged database administrator can still alter database state. It is not a certified forensic chain-of-custody system.
+The hash chain is tamper-evident for ordinary application writes. It is not an external trusted timestamp, legal certification or protection against a privileged database administrator.
 
-## Evidence preview and reports
+## Private previews and reports
 
-- PDF and image previews use owner-checked, short-lived signed URLs from the private Supabase bucket.
-- Other file types use extracted text where available; unsupported binary formats are not rendered as active content.
-- Reports can be printed or saved as PDF from the Reports page. They include investigation/evidence metadata, source-line locators, OCR/native extracted text excerpts, timeline entries, review flags and recent custody event hashes.
-- Report locators are references to stored content, not proof of authenticity or correctness.
+PDF, image, audio, video and text previews use a short-lived signed URL after an owner-scoped API check. The UI records a viewed/exported audit event when a preview or download URL is issued. Reports include evidence metadata, source locators, timeline and contradiction candidates, and available custody hashes.
 
-## Remaining operational controls
+Reports and automated analysis are aids for review. They do not authenticate source material or establish forensic conclusions.
 
-The code includes account-scoped rate limiting, CSRF/origin checks, private storage, RLS, server-side hashing, CSP/security headers, CI audit/test/build steps and CodeQL/Dependabot configuration. Before production use, still verify:
+## Remaining release checks
 
-- Unauthenticated/IP-based edge rate limiting and bot protection.
-- Malware scanning/quarantine for uploaded files.
-- Cross-account BOLA and CSRF/CSP tests in a deployed browser environment.
-- GitHub secret scanning and push protection settings.
-- Production cookie, redirect, MFA recovery and deployment environment behavior.
-- Whether a separate immutable external audit store or trusted timestamp is required.
+- Two-account BOLA tests against live staging.
+- MFA enrollment, challenge, recovery and AAL2 tests against Supabase.
+- Private Storage upload, finalize, preview, download, reassignment and archive tests.
+- OCR provider privacy review and real test with synthetic files.
+- Malware scanning/quarantine decision.
+- Backup/restore verification.
+- Audit-chain verification and independent review of whether external immutable storage or trusted timestamping is required.
+- Production cookie/origin/CSP review and deployed browser/mobile tests.
 
-Do not treat successful CI or an app-level hash chain as a security certification.
+Do not use successful CI or a hash chain as a substitute for independent security and forensic validation.

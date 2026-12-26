@@ -4,7 +4,7 @@ let refreshing = null
 async function request(path,method='GET',body,retried=false){
   const response=await fetch(path,{
     method,credentials:'same-origin',
-    headers:{...(body?{'Content-Type':'application/json'}:{}),...(['POST','PATCH','DELETE'].includes(method)?csrf:{})},
+    headers:{...csrf,...(body?{'Content-Type':'application/json'}:{})},
     ...(body?{body:JSON.stringify(body)}:{}),
   })
   const payload=await response.json().catch(()=>({}))

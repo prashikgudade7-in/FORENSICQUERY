@@ -104,8 +104,9 @@ export default async function handler(req, res) {
       const rows = await databaseRequest(auth, 'evidence_records', {
         method: 'PATCH', query: `id=eq.${input.id}&archived_at=is.null`, body: { investigation_id, name, evidence_type, source, description, updated_at },
       })
-      const auditRecorded = rows?.[0] ? await addEvent(auth, rows[0].id, 'metadata_updated') : false
-      return reply(res, 200, { evidence: rows?.[0] || null, audit_recorded: auditRecorded })
+      if (!rows?.[0]) return reply(res, 404, { error: 'Evidence record was not found or is archived.' })
+      const auditRecorded = await addEvent(auth, rows[0].id, 'metadata_updated')
+      return reply(res, 200, { evidence: rows[0], audit_recorded: auditRecorded })
     }
 
     const rows = await databaseRequest(auth, 'evidence_records', {

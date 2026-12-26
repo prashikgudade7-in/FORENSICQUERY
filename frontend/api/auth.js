@@ -7,7 +7,10 @@ const MAX_AGE = 60 * 60 * 24 * 30
 function cookies(req) {
   return Object.fromEntries((req.headers.cookie || '').split(';').map(part => {
     const i = part.indexOf('=')
-    return i < 0 ? ['', ''] : [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())]
+    if (i < 0) return ['', '']
+    let value = part.slice(i + 1).trim()
+    try { value = decodeURIComponent(value) } catch { value = '' }
+    return [part.slice(0, i).trim(), value]
   }).filter(([key]) => key))
 }
 function cookie(name, value, maxAge) {

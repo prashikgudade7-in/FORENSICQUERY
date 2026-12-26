@@ -94,11 +94,11 @@ test('refuses another account evidence record before touching storage', async ()
   }
 })
 
-test('marks unsupported formats without attempting to read object bytes', async () => {
+test('marks image formats unsupported by native text extraction without reading object bytes', async () => {
   const oldFetch = globalThis.fetch
   const record = {
-    id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'scan.pdf',
-    mime_type: 'application/pdf', storage_path: `${USER_ID}/unlinked/${EVIDENCE_ID}/scan.pdf`,
+    id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'scan.png',
+    mime_type: 'image/png', storage_path: `${USER_ID}/unlinked/${EVIDENCE_ID}/scan.png`,
     upload_status: 'verified', processing_status: 'not_processed',
     name: 'Scanned document', sha256: 'b'.repeat(64),
   }
@@ -152,4 +152,34 @@ test('rejects a duplicate processing claim before retrieving the object', async 
   } finally {
     globalThis.fetch = oldFetch
   }
+})
+
+
+test('extracts embedded PDF text without external OCR', async () => {
+  const oldFetch = globalThis.fetch
+  const record = {
+    id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'report.pdf',
+    mime_type: 'application/pdf', storage_path: `${USER_ID}/unlinked/${EVIDENCE_ID}/report.pdf`,
+    upload_status: 'verified', processing_status: 'not_processed',
+    name: 'Report', sha256: 'd'.repeat(64),
+  }
+  const pdf = Buffer.from('%PDF-1.4\\n1 0 obj << /Length 40 >> stream\\nBT (Login successful) Tj ET\\nendstream\\n%%EOF', 'latin1')
+  const calls = []
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options })
+    if (String(url).includes('/auth/v1/user')) return jsonResponse({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return jsonResponse(true)
+    if (String(url).includes('/rest/v1/evidence_records?') && options.method === 'GET') return jsonResponse([record])
+    if (String(url).includes('/storage/v1/object/authenticated/')) return new Response(pdf)
+    if (String(url).includes('/rest/v1/evidence_records?') && options.method === 'PATCH') return jsonResponse([{ ...record, ...JSON.parse(options.body) }])
+    if (String(url).includes('/rest/v1/evidence_events')) return jsonResponse([])
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = makeResponse()
+    await handler(makeRequest(), res)
+    assert.equal(res.statusCode, 200)
+    assert.match(JSON.parse(calls.find(call => call.options.method === 'PATCH' && call.options.body?.includes('extracted_text')).options.body).extracted_text, /Login successful/)
+    assert.equal(res.body.format, '.pdf')
+  } finally { globalThis.fetch = oldFetch }
 })

@@ -9,6 +9,8 @@ const mimeByExtension = {
   '.txt':'text/plain','.log':'text/plain','.csv':'text/csv',
   '.md':'text/markdown','.xml':'application/xml','.html':'text/html','.tsv':'text/tab-separated-values',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp',
+  '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.mp3':'audio/mpeg','.wav':'audio/wav','.mp4':'video/mp4',
 }
 const mimeAliases = {

@@ -37,18 +37,16 @@ The canonical Supabase CLI migration directory is repository-root `supabase/migr
 
 The repository currently contains these migrations in timestamp order:
 
-1. `20261220100000_forensicquery_core.sql`
-2. `20261226000100_production_foundation.sql`
-3. `20261226000300_security_controls.sql`
-4. `20261226000400_evidence_object_lifecycle.sql`
-5. `20261226000500_document_search.sql`
-6. `20261226000600_investigation_audit.sql`
-7. `20261226000700_audit_event_types.sql`
-8. `20261226000800_report_audit.sql`
-9. `20261226000900_user_scoped_rate_limits.sql`
-10. `20261226131623_persist_evidence_text_extracts.sql`
-11. `20261226165000_atomic_evidence_registration.sql`
-12. `20261226170000_ocr_chain_of_custody.sql`
+1. `20261226000300_security_controls.sql`
+2. `20261226000400_evidence_object_lifecycle.sql`
+3. `20261226000500_document_search.sql`
+4. `20261226000600_investigation_audit.sql`
+5. `20261226000700_audit_event_types.sql`
+6. `20261226000800_report_audit.sql`
+7. `20261226000900_user_scoped_rate_limits.sql`
+8. `20261226131623_persist_evidence_text_extracts.sql`
+9. `20261226165000_atomic_evidence_registration.sql`
+10. `20261226170000_ocr_chain_of_custody.sql`
 
 **Live migration-history blocker:** the connected Supabase project reports an applied migration `20261226122249 forensicquery_production_foundation`, but the exact matching migration file is not present in the repository. The repository's older baseline migrations also predate that remote version. Do not run `supabase db push` blindly. First reconcile the remote-only migration version with the repository, inspect the actual baseline SQL and use the CLI's migration repair workflow only after the intended baseline has been verified. The current project already has real tables and evidence data; never reset it to make migration history appear clean.
 

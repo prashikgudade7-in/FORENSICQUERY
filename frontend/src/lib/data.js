@@ -24,7 +24,7 @@ const mapEvidence = row => ({
   id: row.id, caseId: row.investigation_id || '', name: row.name,
   type: row.evidence_type, source: row.source || '', description: row.description || '',
   integrity: row.integrity_label || 'Unverified', uploadStatus: row.upload_status || 'metadata_only', processingStatus: row.processing_status || 'not_processed', createdAt: row.created_at, updatedAt: row.updated_at,
-  file: row.file_name ? { name: row.file_name, size: row.file_size || 0, type: row.mime_type || '', sha256: row.sha256 || '', hashedAt: row.file_verified_at || row.created_at } : null,
+  file: row.file_name ? { name: row.file_name, size: row.file_size || 0, type: row.mime_type || '', sha256: row.sha256 || '', hashedAt: row.file_verified_at || row.created_at, extractedText: row.ocr_text || row.extracted_text || '', nativeExtractedText: row.extracted_text || '', ocrStatus: row.ocr_status || 'not_run', extractionMethod: row.extraction_method || 'native' } : null,
 })
 
 export async function loadWorkspace() {
@@ -45,6 +45,9 @@ export async function loadWorkspace() {
     evidenceId: event.evidence_id,
     investigationId: event.investigation_id,
     actorId: event.actor_id,
+    chainSequence: event.chain_sequence ?? null,
+    previousEventHash: event.previous_event_hash || null,
+    eventHash: event.event_hash || null,
   }))
   return { cases: (cases.investigations || []).map(mapInvestigation), evidence: (evidence.evidence || []).map(mapEvidence), activity }
 }
@@ -78,8 +81,20 @@ export async function finalizeEvidenceUpload(id) {
   if (!result.evidence) throw new Error('The uploaded file could not be verified.')
   return { ...mapEvidence(result.evidence), auditRecorded: result.audit_recorded !== false }
 }
-export async function getEvidenceDownload(id) {
-  return request('/api/evidence/download', 'POST', { id })
+export async function getEvidenceDownload(id, purpose = 'download') {
+  return request('/api/evidence/download', 'POST', { id, purpose })
+}
+
+export async function runEvidenceOcr(id) {
+  return request('/api/evidence/ocr', 'POST', { id })
+}
+
+export async function verifyEvidenceIntegrity(id) {
+  return request('/api/evidence/verify', 'POST', { id })
+}
+
+export async function verifyEvidenceChain() {
+  return request('/api/evidence/chain-verify', 'POST', {})
 }
 
 export async function processEvidence(id) {

@@ -14,7 +14,7 @@ The project reports two applied migrations:
 - `20261226122249` — `forensicquery_production_foundation`
 - `20261226131623` — `persist_evidence_text_extracts`
 
-These names do not match the repository's current migration filenames. Do not blindly run a migration push or assume repository migration state is synchronized.
+The repository now contains the later root-level migration files, but the exact `20261226122249` baseline file is still missing. The local and remote migration histories therefore remain unreconciled. Do not blindly run a migration push or assume repository migration state is synchronized.
 
 ### Current schema gaps
 

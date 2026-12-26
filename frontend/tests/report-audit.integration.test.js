@@ -60,3 +60,43 @@ test('rejects invalid report counts before inserting audit data', async () => {
     assert.equal(inserted, false)
   } finally { globalThis.fetch = oldFetch }
 })
+
+
+test('stores a validated JSON report digest in the audit event', async () => {
+  const oldFetch = globalThis.fetch
+  let auditBody
+  const reportSha = 'a'.repeat(64)
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/investigation_events') && options.method === 'POST') {
+      auditBody = JSON.parse(options.body)
+      return json([{ id: 'report-event-id', ...auditBody }])
+    }
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = response()
+    await handler(request({ investigation_count: 1, evidence_count: 2, timeline_count: 3, contradiction_count: 4, report_type: 'json', report_sha256: reportSha }), res)
+    assert.equal(res.statusCode, 201)
+    assert.equal(auditBody.details.report_sha256, reportSha)
+    assert.equal(auditBody.details.report_type, 'json')
+  } finally { globalThis.fetch = oldFetch }
+})
+
+test('rejects malformed report digests', async () => {
+  const oldFetch = globalThis.fetch
+  let inserted = false
+  globalThis.fetch = async url => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/investigation_events')) inserted = true
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = response()
+    await handler(request({ investigation_count: 1, evidence_count: 2, timeline_count: 3, contradiction_count: 4, report_type: 'json', report_sha256: 'bad' }), res)
+    assert.equal(res.statusCode, 400)
+    assert.equal(inserted, false)
+  } finally { globalThis.fetch = oldFetch }
+})

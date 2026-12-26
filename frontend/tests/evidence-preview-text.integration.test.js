@@ -30,7 +30,7 @@ test('returns bounded native extracted text and records a viewed event', async (
     if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
     if (String(url).includes('/rest/v1/evidence_records?')) return json([{
       id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'report.docx', upload_status: 'verified',
-      extracted_text: 'First line\\nSecond line', ocr_text: 'OCR fallback text',
+      extracted_text: 'First line\nSecond line', ocr_text: 'OCR fallback text',
     }])
     if (String(url).includes('/rest/v1/evidence_events') && options.method === 'POST') { eventBody = JSON.parse(options.body); return json([]) }
     throw new Error('Unexpected fetch: ' + url)

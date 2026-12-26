@@ -32,10 +32,14 @@ export default async function handler(req, res) {
       return reply(res, 415, { error: 'Text extraction currently supports TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV. PDF, image, audio, video and ZIP processing requires additional parsers or OCR.' })
     }
 
-    await databaseRequest(auth, 'evidence_records', {
-      method: 'PATCH', query: `id=eq.${id}&upload_status=eq.verified`,
-      body: { processing_status: 'processing', processing_error: null },
+    const claimed = await databaseRequest(auth, 'evidence_records', {
+      method: 'PATCH',
+      query: `id=eq.${id}&upload_status=eq.verified&processing_status=neq.processing`,
+      body: { processing_status: 'processing', processing_error: null, updated_at: new Date().toISOString() },
     })
+    if (!claimed?.[0]) {
+      return reply(res, 409, { error: 'This evidence is already being processed or its state changed. Wait for the current operation to finish, then retry.' })
+    }
     const objectUrl = `${auth.url}/storage/v1/object/authenticated/${BUCKET}/${evidence.storage_path.split('/').map(encodeURIComponent).join('/')}`
     const response = await fetch(objectUrl, {
       headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}` },

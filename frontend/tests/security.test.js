@@ -76,3 +76,23 @@ test('rate limiter calls the database RPC using the publishable API key', async 
     delete process.env.SUPABASE_PUBLISHABLE_KEY
   }
 })
+
+test('upload rate limit is stricter than general API traffic', async () => {
+  const oldFetch = globalThis.fetch
+  process.env.SUPABASE_URL = 'https://project.example.test'
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
+  let body
+  globalThis.fetch = async (_url, options) => {
+    body = JSON.parse(options.body)
+    return { ok: true, json: async () => true }
+  }
+  try {
+    assert.equal(await rateLimit({ headers: {} }, 'upload', 'user-id'), true)
+    assert.equal(body.p_limit, 10)
+    assert.equal(body.p_window_seconds, 3600)
+  } finally {
+    globalThis.fetch = oldFetch
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_PUBLISHABLE_KEY
+  }
+})

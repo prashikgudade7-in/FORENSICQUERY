@@ -54,7 +54,7 @@ export default async function handler(req, res) {
       method: 'POST',
       body: {
         owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
-        event_type: 'registered',
+        event_type: 'hash_checked',
         details: { note: 'Uploaded object verified by server-side file signature and SHA-256 checks.' },
       },
     })

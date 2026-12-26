@@ -91,6 +91,7 @@ export default async function handler(req, res) {
       evidence: rows[0],
       upload: { bucket: BUCKET, path, token: signedData.token, url: uploadUrl, expires_in: 7200 },
       upload_instructions: 'Send a PUT request with the file bytes and returned canonical Content-Type to the signed URL, then call /api/evidence/finalize with this evidence id.',
+      audit_recorded: auditRecorded,
     })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))

@@ -86,7 +86,7 @@ export async function getEvidenceDownload(id, purpose = 'download') {
 }
 
 export async function runEvidenceOcr(id) {
-  return request('/api/evidence/ocr', 'POST', { id })
+  return request('/api/evidence/ocr', 'POST', { id, external_processing_consent: true })
 }
 
 export async function verifyEvidenceIntegrity(id) {

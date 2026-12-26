@@ -12,6 +12,7 @@ Evidence-led investigation workspace for organising fictional or authorised case
 - Private evidence storage with short-lived signed upload and download URLs.
 - Server-side file signature and SHA-256 verification (maximum 6 MiB per file).
 - Append-only evidence and investigation audit events.
+- Authenticated, per-user atomic rate limits for API, MFA, uploads, processing, downloads, search, AI and reports; anonymous sign-in/sign-up rely on Supabase Auth's built-in rate limits.
 - Text extraction for UTF-8 TXT, LOG, CSV and JSON files.
 - PostgreSQL full-text search over evidence metadata and extracted text.
 - Source-backed Q&A using evidence excerpts and exact source identifiers; optional Vercel AI Gateway generation is disabled by default and falls back to retrieval.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generateGroundedAnswer } from '../api/_lib/ai-gateway.js'
+import { generateGroundedAnswer } from '../server/routes/_lib/ai-gateway.js'
 
 test('AI Gateway receives only retrieved excerpts and returns grounded text', async () => {
   let captured

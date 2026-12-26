@@ -20,7 +20,8 @@ const mimeByExtension = {
   '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.zip': 'application/zip', '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav', '.mp4': 'video/mp4', '.txt': 'text/plain', '.log': 'text/plain',
-  '.csv': 'text/csv', '.json': 'application/json',
+  '.csv': 'text/csv', '.json': 'application/json', '.md': 'text/markdown',
+  '.xml': 'application/xml', '.html': 'text/html', '.tsv': 'text/tab-separated-values',
 }
 
 function validUtf8(bytes) {

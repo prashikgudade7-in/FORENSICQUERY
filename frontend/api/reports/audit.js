@@ -1,4 +1,4 @@
-import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from '../../_lib/supabase.js'
+import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])

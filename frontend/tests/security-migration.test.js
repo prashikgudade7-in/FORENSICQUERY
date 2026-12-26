@@ -18,3 +18,11 @@ test('security migration permits the audit event types emitted by the API', asyn
     assert.match(sql, new RegExp("'" + eventType + "'"))
   }
 })
+
+test('evidence object lifecycle migration adds verification state and private size cap', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
+  assert.match(sql, /add column if not exists storage_path text unique/i)
+  assert.match(sql, /upload_status in \('metadata_only','upload_pending','verified','rejected'\)/i)
+  assert.match(sql, /file_size_limit = 6291456/i)
+  assert.match(sql, /create policy "forensic_evidence_delete_own"/i)
+})

@@ -139,3 +139,30 @@ for insert to authenticated with check (
       and coalesce(e.investigation_id::text, 'unlinked') = (storage.foldername(name))[2]
   )
 );
+
+
+-- Require an AAL2 session for every protected record and stored object.
+-- The app supplies an enrollment/challenge flow before rendering the workspace.
+drop policy if exists "require_aal2_investigations" on public.investigations;
+create policy "require_aal2_investigations" on public.investigations
+  as restrictive for all to authenticated
+  using ((select auth.jwt()->>'aal') = 'aal2')
+  with check ((select auth.jwt()->>'aal') = 'aal2');
+
+drop policy if exists "require_aal2_evidence" on public.evidence_records;
+create policy "require_aal2_evidence" on public.evidence_records
+  as restrictive for all to authenticated
+  using ((select auth.jwt()->>'aal') = 'aal2')
+  with check ((select auth.jwt()->>'aal') = 'aal2');
+
+drop policy if exists "require_aal2_evidence_events" on public.evidence_events;
+create policy "require_aal2_evidence_events" on public.evidence_events
+  as restrictive for all to authenticated
+  using ((select auth.jwt()->>'aal') = 'aal2')
+  with check ((select auth.jwt()->>'aal') = 'aal2');
+
+drop policy if exists "require_aal2_forensic_evidence" on storage.objects;
+create policy "require_aal2_forensic_evidence" on storage.objects
+  as restrictive for all to authenticated
+  using ((select auth.jwt()->>'aal') = 'aal2')
+  with check ((select auth.jwt()->>'aal') = 'aal2');

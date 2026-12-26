@@ -13,8 +13,9 @@ const maxFileSize = 25 * 1024 * 1024
 function validateFile(input) {
   if (!input.file_name) return null
   if (typeof input.file_name !== 'string' || input.file_name.length > 255 ||
-      input.file_name.includes('/') || input.file_name.includes('\\\\') ||
-      /[\\u0000-\\u001f]/.test(input.file_name) || input.file_name === '.' || input.file_name === '..') return 'Invalid file name.'
+      input.file_name.includes('/') || input.file_name.includes(String.fromCharCode(92)) ||
+      Array.from(input.file_name).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) ||
+      input.file_name === '.' || input.file_name === '..') return 'Invalid file name.'
   const extension = input.file_name.slice(input.file_name.lastIndexOf('.')).toLowerCase()
   if (!Object.hasOwn(mimeByExtension, extension)) return 'This file extension is not supported.'
   if (input.mime_type !== mimeByExtension[extension]) return 'File extension and MIME type do not match.'

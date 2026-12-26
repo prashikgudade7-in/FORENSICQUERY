@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { loadWorkspace, loadAuditEvents, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, uploadEvidenceFile, getEvidenceDownload } from './lib/data.js'
+import { loadWorkspace, loadAuditEvents, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, uploadEvidenceFile, getEvidenceDownload, runEvidenceOcr, verifyEvidenceIntegrity } from './lib/data.js'
 import { buildEvidenceTimeline, findPotentialConflicts } from './lib/evidence-analysis.js'
 import { buildEvidenceGraph } from './lib/evidence-graph.js'
 import {
@@ -7,7 +7,7 @@ import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, Clock3, FileSearch, FileText,
   Fingerprint, FolderOpen, LayoutDashboard, LockKeyhole, Menu, Moon, MoreHorizontal,
   Plus, Search, Settings, ShieldCheck, Sun, Trash2, UploadCloud, Users, X, Download,
-  MessageSquare, Filter, Eye, Pencil, Send, Sparkles, LogOut
+  MessageSquare, Filter, Eye, Pencil, Send, Sparkles, LogOut, ScanSearch
 } from 'lucide-react'
 
 const NAV = [
@@ -78,6 +78,9 @@ function App({ user, onSignOut }) {
   const [chat, setChat] = useState([])
   const [notice, setNotice] = useState('')
   const [backendHealth, setBackendHealth] = useState({ checked: false, online: false, databaseConfigured: false })
+  const [preview, setPreview] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [previewBusy, setPreviewBusy] = useState(false)
   useEffect(() => {
     let live = true
     loadWorkspace().then(data => {
@@ -127,6 +130,32 @@ function App({ user, onSignOut }) {
       const result = await getEvidenceDownload(item.id)
       const link = document.createElement('a'); link.href = result.url; link.rel = 'noopener noreferrer'; link.target = '_blank'; link.download = result.fileName || item.file?.name || 'evidence-file'; document.body.appendChild(link); link.click(); link.remove()
     } catch (error) { setNotice('Download failed: ' + error.message) }
+  }
+  const previewEvidence = async (item) => {
+    if (!item.file?.storagePath) return
+    setPreview(item); setPreviewUrl(''); setPreviewBusy(true)
+    try { const result = await getEvidenceDownload(item.id); setPreviewUrl(result.url) }
+    catch (error) { setNotice('Preview failed: ' + error.message); setPreview(null) }
+    finally { setPreviewBusy(false) }
+  }
+  const runOcr = async (item) => {
+    try {
+      setNotice('Running OCR securely on the server…')
+      const result = await runEvidenceOcr(item.id)
+      setStore(s => ({ ...s, evidence: s.evidence.map(e => e.id === item.id ? { ...e, file: { ...e.file, extractedText: result.text, ocrStatus: result.status, extractionMethod: result.method } } : e) }))
+      const auditEvents = await loadAuditEvents().catch(() => [])
+      setStore(s => ({ ...s, auditEvents }))
+      setNotice(result.status === 'ocr_completed' ? 'OCR completed. Review every transcription against the source.' : 'OCR completed; no readable text was returned.')
+    } catch (error) { setNotice('OCR failed: ' + error.message) }
+  }
+  const verifyIntegrity = async (item) => {
+    try {
+      setNotice('Recalculating SHA-256 from the private stored file…')
+      const result = await verifyEvidenceIntegrity(item.id)
+      const auditEvents = await loadAuditEvents().catch(() => [])
+      setStore(s => ({ ...s, auditEvents }))
+      setNotice(result.verified ? 'Integrity check passed: stored bytes match the recorded SHA-256.' : 'INTEGRITY MISMATCH: stored bytes differ from the recorded SHA-256.')
+    } catch (error) { setNotice('Integrity check failed: ' + error.message) }
   }
   const removeEvidence = async (item) => {
     if (!confirm('Archive evidence record "' + item.name + '"? Its audit history will be retained.')) return
@@ -183,7 +212,7 @@ function App({ user, onSignOut }) {
           <section className="panel activity-panel"><PanelHeading kicker="WORKSPACE PULSE" title="Recent activity"/><ActivityList items={store.activity.slice(0,5)}/></section>
         </>}
         {active === 'Investigations' && <><div className="toolbar-row"><SearchBox value={query} onChange={setQuery} placeholder="Search investigations..."/><span className="result-count">{filteredCases.length} results</span></div><div className="panel data-panel"><div className="data-table-head"><span>INVESTIGATION</span><span>TYPE</span><span>STATUS</span><span>UPDATED</span><span>ACTIONS</span></div>{filteredCases.map(c => <div className="data-row" key={c.id}><div><strong>{c.title}</strong><small>{c.id} · {c.description}</small></div><span>{c.type}</span><span><Status value={c.status}/></span><span>{new Date(c.updatedAt).toLocaleDateString()}</span><div className="row-actions"><button className="icon-btn" title="Edit" onClick={() => {setEditing(c);setModal('case')}}><Pencil size={15}/></button><button className="icon-btn danger" title="Delete" onClick={() => deleteCase(c)}><Trash2 size={15}/></button></div></div>)}{!filteredCases.length && <Empty text="No matching investigations. Create a new investigation to begin."/>}</div></>}
-        {active === 'Evidence vault' && <><div className="toolbar-row"><SearchBox value={query} onChange={setQuery} placeholder="Search evidence records..."/><span className="result-count">{filteredEvidence.length} records</span></div><div className="panel data-panel"><div className="data-table-head evidence-head"><span>EVIDENCE ITEM</span><span>TYPE</span><span>INVESTIGATION</span><span>INTEGRITY</span><span>ACTIONS</span></div>{filteredEvidence.map(e => <div className="data-row evidence-row" key={e.id}><div><strong>{e.name}</strong><small>{e.id} · {e.source || 'Source not specified'}{e.file ? ` · ${formatBytes(e.file.size)} · SHA-256 ${e.file.sha256.slice(0, 16)}…` : ''}</small></div><span>{e.type}</span><span>{store.cases.find(c => c.id === e.caseId)?.title || 'Unlinked'}</span><span><Status value={e.integrity}/></span><div className="row-actions">{e.file?.storagePath && <button className="icon-btn" title="Download private file" onClick={() => downloadEvidence(e)}><Download size={15}/></button>}<button className="icon-btn" title="Edit" onClick={() => {setEditing(e);setModal('evidence')}}><Pencil size={15}/></button><button className="icon-btn danger" title="Delete" onClick={() => removeEvidence(e)}><Trash2 size={15}/></button></div></div>)}{!filteredEvidence.length && <Empty text="No evidence records yet. Add a record or upload a file to begin."/>}</div><p className="safety-hint"><ShieldCheck size={15}/> Evidence metadata and file bytes are stored in private Supabase Storage. Downloads use short-lived signed links. Text extraction persists for TXT, LOG, CSV and JSON.</p></>}
+        {active === 'Evidence vault' && <><div className="toolbar-row"><SearchBox value={query} onChange={setQuery} placeholder="Search evidence records..."/><span className="result-count">{filteredEvidence.length} records</span></div><div className="panel data-panel"><div className="data-table-head evidence-head"><span>EVIDENCE ITEM</span><span>TYPE</span><span>INVESTIGATION</span><span>INTEGRITY</span><span>ACTIONS</span></div>{filteredEvidence.map(e => <div className="data-row evidence-row" key={e.id}><div><strong>{e.name}</strong><small>{e.id} · {e.source || 'Source not specified'}{e.file ? ` · ${formatBytes(e.file.size)} · SHA-256 ${e.file.sha256.slice(0, 16)}…` : ''}</small></div><span>{e.type}</span><span>{store.cases.find(c => c.id === e.caseId)?.title || 'Unlinked'}</span><span><Status value={e.integrity}/></span><div className="row-actions">{e.file?.storagePath && <><button className="icon-btn" title="Preview evidence" onClick={() => previewEvidence(e)}><Eye size={15}/></button><button className="icon-btn" title="Verify SHA-256 integrity" onClick={() => verifyIntegrity(e)}><ShieldCheck size={15}/></button>{['application/pdf','image/jpeg','image/png','image/webp'].includes(e.file.type) && <button className="icon-btn" title="Run OCR" onClick={() => runOcr(e)}><ScanSearch size={15}/></button>}<button className="icon-btn" title="Download private file" onClick={() => downloadEvidence(e)}><Download size={15}/></button></>}<button className="icon-btn" title="Edit" onClick={() => {setEditing(e);setModal('evidence')}}><Pencil size={15}/></button><button className="icon-btn danger" title="Delete" onClick={() => removeEvidence(e)}><Trash2 size={15}/></button></div></div>)}{!filteredEvidence.length && <Empty text="No evidence records yet. Add a record or upload a file to begin."/>}</div><p className="safety-hint"><ShieldCheck size={15}/> Private storage, server-recalculated SHA-256, short-lived previews and audit-linked OCR. OCR requires Cloudflare Workers AI credentials in the server environment; verify every transcription against the original.</p></>}
         {active === 'AI investigation' && <div className="panel chat-panel"><div className="chat-intro"><div className="assistant-mark"><Sparkles size={20}/></div><div><h2>Evidence question workspace</h2><p>Search indexed evidence metadata and locally extracted text. This is deterministic retrieval, not a live AI model.</p></div></div><div className="chat-messages">{!chat.length && <Empty text="Start with a question about your evidence register. Example: Which records mention access?"/>}{chat.map((m,i) => <div className={`chat-message ${m.role}`} key={i}><div className="chat-role">{m.role === 'user' ? 'YOU' : 'DEMO ASSISTANT'}</div><p>{m.text}</p>{m.sources?.length > 0 && <div className="source-list"><strong>Retrieved source records · ranked by keyword overlap</strong>{m.sources.map((result, sourceIndex) => <div className="retrieval-source" key={result.item.id}><div className="retrieval-source-head"><FileText size={14}/><span>{sourceIndex + 1}. {result.item.name}</span><small>{result.item.id}</small></div><div className="retrieval-tags">{result.matchedTerms.map(term => <span key={term}>{term}</span>)}</div>{result.excerpts.length ? result.excerpts.map((excerpt, index) => <blockquote key={index}><code>Line {excerpt.line}</code>{excerpt.text}</blockquote>) : <p className="retrieval-metadata">Metadata match only: {result.item.description || result.item.source || result.item.type || 'No further description provided.'}</p>}</div>)}</div>}</div>)}</div><form className="chat-compose" onSubmit={e => {e.preventDefault();ask()}}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask a question about your evidence records..."/><button className="primary-btn" type="submit"><Send size={15}/> Ask</button></form><p className="safety-hint"><AlertTriangle size={15}/> Search matches include record IDs and source-line excerpts when locally extracted text is available. Verify every excerpt against the original file.</p></div>}
         {active === 'Analysis' && <><section className="metric-grid">{[{icon:FolderOpen,label:'Investigations',value:store.cases.length},{icon:Archive,label:'Evidence records',value:store.evidence.length},{icon:ShieldCheck,label:'Marked verified',value:store.evidence.filter(e=>e.integrity==='Verified').length},{icon:AlertTriangle,label:'Needs review',value:store.evidence.filter(e=>e.integrity!=='Verified').length}].map(m=><Metric key={m.label} {...m}/>)}</section><div className="panel analysis-panel"><PanelHeading kicker="RECORD BREAKDOWN" title="Evidence by category"/>{['Document','Image','Log','Audio','Video','Other'].map(type=>{const n=store.evidence.filter(e=>e.type===type).length;return <div className="bar-row" key={type}><span>{type}</span><div className="bar-track"><i style={{width:`${store.evidence.length ? n/store.evidence.length*100 : 0}%`}}/></div><strong>{n}</strong></div>})}</div><div className="panel analysis-panel"><PanelHeading kicker="LOCAL TEXT INSPECTION" title="Evidence observations"/><p className="analysis-help">Deterministic keyword scan of locally extracted TXT, LOG, CSV and JSON text. Each match points to a source line; wording is not proof of an event.</p>{store.evidence.filter(e=>e.file?.extractedText).map(e=>{const rows=analyseEvidenceText(e.file.extractedText);return <div className="analysis-evidence" key={e.id}><div className="analysis-evidence-title"><strong>{e.name}</strong><span>{e.id} · {e.file.name} · SHA-256 {e.file.sha256?.slice(0,16)}…</span></div>{rows.length?<div className="observation-list">{rows.slice(0,80).map((row,i)=><div className="observation-row" key={i}><span className={row.matches.some(m=>m.severity==='Review')?'observation-review':'observation-info'}>{row.matches.map(m=>m.label).join(', ')}</span><code>Line {row.line}</code><p>{row.text}</p></div>)}</div>:<p className="analysis-empty">No configured keyword patterns matched this text. This does not establish that the file is benign.</p>}</div>})}{!store.evidence.some(e=>e.file?.extractedText)&&<Empty text="No supported text-based evidence has been added. Add a TXT, LOG, CSV or JSON file to inspect its text locally."/>}<div className="analysis-disclaimer"><AlertTriangle size={17}/><span>Automated keyword indicators are triage aids only. They can produce false positives and false negatives, do not establish intent or attribution, and must be checked against the original file.</span></div></div>
           <div className="panel analysis-panel"><PanelHeading kicker="CROSS-DOCUMENT REVIEW" title="Potentially conflicting statements"/><p className="analysis-help">Pairs of source lines with opposing wording and shared topic terms, limited to records in the same investigation. These are review leads—not proof of a contradiction.</p>{potentialConflicts.length ? <div className="conflict-list">{potentialConflicts.map((item,index)=><article className="conflict-card" key={index}><div className="conflict-card-top"><span className="conflict-label"><AlertTriangle size={13}/>{item.category}</span><span>{item.sharedTerms.join(' · ')}</span></div><div className="conflict-pair"><div><strong>{item.left.name}</strong><small>{item.left.id} · Line {item.left.line}{item.left.date ? ` · ${item.left.date}` : ''}</small><p>{item.left.excerpt}</p></div><div><strong>{item.right.name}</strong><small>{item.right.id} · Line {item.right.line}{item.right.date ? ` · ${item.right.date}` : ''}</small><p>{item.right.excerpt}</p></div></div></article>)}</div> : <Empty text="No potential conflicting statement pairs found in the currently available extracted text."/>}</div>
@@ -195,6 +224,13 @@ function App({ user, onSignOut }) {
       </div>
     </main>
     {modal && <Modal title={modal==='case'?(editing?'Edit investigation':'New investigation'):(editing?'Edit evidence record':'Add evidence record')} onClose={()=>{setModal(null);setEditing(null)}}><RecordForm type={modal} initial={editing} cases={store.cases} onCancel={()=>{setModal(null);setEditing(null)}} onSave={modal==='case'?addCase:addEvidence} onFile={file=>setNotice(`Selected ${file.name}; file bytes are not uploaded in this local prototype.`)}/></Modal>}
+    {preview && <div className="preview-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setPreview(null); setPreviewUrl('') } }}>
+      <section className="preview-dialog" role="dialog" aria-modal="true" aria-label={'Evidence preview: ' + preview.name}>
+        <header><div><strong>{preview.name}</strong><small>{preview.file?.name} · {preview.id}</small></div><button className="icon-btn" onClick={() => {setPreview(null);setPreviewUrl('')}} aria-label="Close preview"><X size={18}/></button></header>
+        <div className="preview-content">{previewBusy ? <p>Opening private preview…</p> : previewUrl && preview.file?.type === 'application/pdf' ? <iframe title={preview.name} src={previewUrl} sandbox="allow-same-origin"/> : previewUrl && preview.file?.type?.startsWith('image/') ? <img src={previewUrl} alt={preview.name}/> : preview.file?.extractedText ? <pre>{preview.file.extractedText}</pre> : <p>No safe in-app preview is available for this format. Download the original file to inspect it.</p>}</div>
+        <footer><span>Private, short-lived signed URL · check the original before relying on extracted content</span><button className="secondary-btn" onClick={() => downloadEvidence(preview)}><Download size={14}/> Download original</button></footer>
+      </section>
+    </div>}
     {notice && <div className="toast"><Check size={16}/>{notice}</div>}
   </div>
 }

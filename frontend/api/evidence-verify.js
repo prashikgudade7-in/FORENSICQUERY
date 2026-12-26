@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { verifySha256 } from './_lib/integrity.js'
 import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
 const BUCKET = 'forensic-evidence'
@@ -18,10 +18,7 @@ export default async function handler(req, res) {
     const response = await fetch(`${auth.url}/storage/v1/object/${BUCKET}/${path}`, { headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}` } })
     if (!response.ok) throw Object.assign(new Error('Could not retrieve the private evidence file.'), { status: response.status >= 500 ? 503 : 404 })
     const bytes = Buffer.from(await response.arrayBuffer())
-    const actual = createHash('sha256').update(bytes).digest('hex')
-    const expectedBuffer = Buffer.from(record.sha256, 'hex')
-    const actualBuffer = Buffer.from(actual, 'hex')
-    const verified = expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer)
+    const { actual, verified } = verifySha256(bytes, record.sha256)
     const checkedAt = new Date().toISOString()
     await databaseRequest(auth, 'evidence_records', { method: 'PATCH', query: `id=eq.${encodeURIComponent(id)}&archived_at=is.null`, body: { integrity_label: verified ? 'Verified' : 'Mismatch', updated_at: checkedAt } })
     await databaseRequest(auth, 'evidence_events', { method: 'POST', body: { owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id, event_type: verified ? 'integrity_check_passed' : 'integrity_check_failed', details: { expected_sha256: record.sha256, actual_sha256: actual, file_size: bytes.length, checked_at: checkedAt } } })

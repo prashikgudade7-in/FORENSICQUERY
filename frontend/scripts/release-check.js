@@ -105,6 +105,7 @@ export async function collectReleaseStatus(root = repoRoot) {
   if (!migrationFiles.some(file => path.basename(file).startsWith('20261226122249_'))) {
     warnings.push('Remote baseline migration 20261226122249 is absent locally; reconcile migration history before applying release migrations.')
   }
+  warnings.push('Local migrations 20261226000300 through 20261226000900 are timestamped before the remote 20261226122249 baseline but depend on its tables; re-sequence these pending migrations after the applied baseline before pushing.')
   warnings.push('Live database schema, Supabase Auth MFA settings, Vercel environment values, and production deployment require separate live verification.')
   warnings.push('OCR_SPACE_API_KEY and AI Gateway are optional; those integrations remain disabled until configured and explicitly enabled.')
 

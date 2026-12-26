@@ -17,7 +17,18 @@ export default async function handler(req, res) {
       if (![400,404].includes(error.status) && !/ocr_text|ocr_status|schema cache|does not exist/i.test(String(error.message))) throw error
       records = await databaseRequest(auth, 'evidence_records', { query: 'select=id,name,file_name,sha256,extracted_text&archived_at=is.null&order=created_at.desc&limit=20', })
     }
-    return reply(res, 200, { events: extractTimeline(records || []), source_records: (records || []).length })
+    const sourceRecords = (records || []).filter(record => String(record.extracted_text || record.ocr_text || '').trim())
+    const events = extractTimeline(sourceRecords)
+    let auditRecorded = true
+    try {
+      const auditRows = sourceRecords.map(record => ({
+        owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: record.id,
+        event_type: 'viewed',
+        details: { note: 'Timeline analysis returned indexed source content.' },
+      }))
+      if (auditRows.length) await databaseRequest(auth, 'evidence_events', { method: 'POST', body: auditRows })
+    } catch { auditRecorded = false }
+    return reply(res, 200, { events, source_records: sourceRecords.length, audit_recorded: auditRecorded })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))
   }

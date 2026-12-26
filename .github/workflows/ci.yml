@@ -34,3 +34,5 @@ jobs:
         run: npm test
       - name: Build frontend without source maps
         run: npm run build
+      - name: Run static production release checks
+        run: npm run release:check

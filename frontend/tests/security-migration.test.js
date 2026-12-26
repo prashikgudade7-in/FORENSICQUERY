@@ -28,11 +28,11 @@ test('evidence object lifecycle migration adds verification state and private si
 })
 
 
-test('evidence upload integrity labels stay within the core database constraint', async () => {
-  const core = await readFile(new URL('../../supabase/migrations/20261220100000_forensicquery_core.sql', import.meta.url), 'utf8')
+test('evidence upload integrity labels stay within the release database constraint', async () => {
+  const labels = await readFile(new URL('../../supabase/migrations/20261226000700_audit_event_types.sql', import.meta.url), 'utf8')
   const uploadIntent = await readFile(new URL('../server/routes/evidence/upload-intent.js', import.meta.url), 'utf8')
   const finalize = await readFile(new URL('../server/routes/evidence/finalize.js', import.meta.url), 'utf8')
-  assert.match(core, /integrity_label in \('Unverified','Pending review','Verified'\)/)
+  assert.match(labels, /integrity_label in \('Unverified','Pending review','Verified','Mismatch'\)/)
   assert.match(uploadIntent, /integrity_label: 'Pending review'/)
   assert.match(uploadIntent, /integrity_label: 'Unverified'/)
   assert.doesNotMatch(uploadIntent, /integrity_label: 'Upload authorization failed'/)

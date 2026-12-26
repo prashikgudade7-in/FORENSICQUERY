@@ -44,7 +44,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const rows = await databaseRequest(auth, 'evidence_records', {
-        query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',
+        query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,integrity_label,upload_status,file_verified_at,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',
       })
       return reply(res, 200, { evidence: rows })
     }
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       evidence_type: input.evidence_type || 'Other',
       source: typeof input.source === 'string' ? input.source.trim().slice(0, 500) : '',
       description: typeof input.description === 'string' ? input.description.trim().slice(0, 2000) : '',
-      sha256: input.sha256 || null,
+      sha256: null,
       file_name: input.file_name || null,
       file_size: input.file_size ?? null,
       mime_type: input.mime_type || null,

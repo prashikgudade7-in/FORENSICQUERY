@@ -103,13 +103,18 @@ function pdfString(value) {
 function extractPdf(buffer) {
   const source = buffer.toString('latin1')
   const chunks = []
+  let expandedBytes = 0
   const streamPattern = /<<(.*?)>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g
   for (const match of source.matchAll(streamPattern)) {
     const dictionary = match[1]
     let bytes = Buffer.from(match[2], 'latin1')
+    const remainingBudget = MAX_ARCHIVE_OUTPUT - expandedBytes
+    if (remainingBudget <= 0) break
     if (/\/FlateDecode/.test(dictionary)) {
-      try { bytes = inflateSync(bytes, { maxOutputLength: MAX_ARCHIVE_OUTPUT }) } catch { continue }
+      try { bytes = inflateSync(bytes, { maxOutputLength: remainingBudget }) } catch { continue }
     } else if (/\/Filter\b/.test(dictionary)) continue
+    if (bytes.length > remainingBudget) break
+    expandedBytes += bytes.length
     const content = bytes.toString('latin1')
     for (const text of content.matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)) chunks.push(pdfString(text[1]))
     for (const array of content.matchAll(/\[((?:.|\r|\n)*?)\]\s*TJ/g)) {

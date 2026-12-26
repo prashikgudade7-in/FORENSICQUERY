@@ -85,3 +85,10 @@ export async function searchEvidence(query) {
 export async function askEvidence(question) {
   return request('/api/ask', 'POST', { question })
 }
+
+export async function loadTimeline() {
+  return request('/api/analysis/timeline')
+}
+export async function loadContradictions() {
+  return request('/api/analysis/contradictions')
+}

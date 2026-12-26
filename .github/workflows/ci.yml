@@ -1,9 +1,9 @@
 name: FORENSICQUERY CI
 on:
   push:
-    branches: [main, security/hardening-phase-1, feat/evidence-relationship-graph]
+    branches: [main, security/hardening-phase-1, feat/evidence-relationship-graph, feat/ocr-preview-reports-chain-custody]
   pull_request:
-    branches: [main]
+    branches: [main, feat/evidence-relationship-graph]
 jobs:
   frontend:
     runs-on: ubuntu-latest

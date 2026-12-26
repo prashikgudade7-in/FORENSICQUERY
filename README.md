@@ -29,7 +29,7 @@ Evidence-led investigation workspace for organising fictional or authorised case
 
 ## Requirements
 
-- Node.js 22 or later
+- Node.js 26.x
 - npm
 - A dedicated Supabase project for FORENSICQUERY
 
@@ -82,6 +82,25 @@ AI generation is disabled by default. To enable it deliberately, configure these
 - `AI_GATEWAY_API_KEY` — optional when the Vercel deployment supplies an OIDC token.
 
 Only retrieved excerpts (not original uploaded files) are sent to AI Gateway. Review the provider's data handling terms before enabling this for sensitive evidence. Requests are rate-limited, answers must cite IDs from the retrieved source set, and the application falls back to retrieval-only mode if generation is unavailable. No live AI request or spend test has been performed as part of this code change.
+
+## Vercel deployment preparation
+
+The Vercel project must use `frontend/` as its Root Directory so that Vercel detects `frontend/api/`, `frontend/vercel.json`, and the frontend package manifest together.
+
+Expected build settings:
+- Node.js: `26.x`
+- Install: `npm ci`
+- Build: `npm run build`
+- Output: `dist`
+
+Before deploying a preview:
+1. Confirm the branch CI workflow passes on Node.js 26.
+2. Confirm the dedicated Supabase project's migration history and apply only approved, unapplied migrations.
+3. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the exact `APP_ORIGIN` for the preview domain.
+4. Configure Supabase Auth redirect URLs and TOTP verification.
+5. Test `/api/health`, sign-in, session refresh, MFA, two-account ownership isolation, file upload/finalization/download, search, audit and report generation.
+
+Do not point a public production domain at the app until live RLS/BOLA, storage cleanup, recovery and backup tests pass. Deployment has not been performed as part of this branch work.
 
 ## API overview
 

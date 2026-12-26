@@ -27,6 +27,7 @@ Configure these Vercel environment variables for **Production**, **Preview**, an
 | `AI_GATEWAY_ENABLED` | No | Keep `false` until AI privacy, budget and provider settings are approved |
 | `AI_GATEWAY_MODEL` | No | Provider/model identifier |
 | `AI_GATEWAY_API_KEY` | No | Server-side only; never expose to the browser |
+| `OCR_SPACE_API_KEY` | No | Required only for OCR; server-side only. OCR transmits selected files to OCR.space and is limited to 1 MiB per file in this integration |
 
 Do not commit actual credentials, tokens, database passwords, or user data.
 

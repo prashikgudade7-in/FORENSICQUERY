@@ -235,3 +235,16 @@ h1{font:700 clamp(25px,2.3vw,34px) Manrope,sans-serif;letter-spacing:-1.1px;line
  .chat-compose .primary-btn{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.agent-contextbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 27px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.agent-contextbar span{display:inline-flex;align-items:center;gap:7px;font:500 9px 'DM Mono',monospace;letter-spacing:.02em;color:var(--muted)}
+.agent-contextbar svg{color:var(--accent2)}
+.chat-empty{width:min(100%,650px);margin:auto;padding:24px 12px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.chat-empty-mark{width:58px;height:58px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border));background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent2);border-radius:18px;display:grid;place-items:center;margin-bottom:18px;box-shadow:0 10px 35px color-mix(in srgb,var(--accent) 8%,transparent)}
+.chat-empty h3{font:700 18px Manrope,sans-serif;letter-spacing:-.4px}
+.chat-empty>p{font-size:12px;line-height:1.75;color:var(--muted);max-width:500px;margin:9px auto 20px}
+.suggestion-grid{width:min(100%,580px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.suggestion-grid button{display:flex;align-items:center;justify-content:space-between;gap:9px;text-align:left;min-height:52px;padding:11px 13px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font-size:10px;line-height:1.5}
+.suggestion-grid button:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface2));transform:translateY(-1px)}
+.suggestion-grid button svg{color:var(--accent2);flex:none}
+@media(max-width:760px){.agent-contextbar{gap:9px;padding:11px 15px}.agent-contextbar span{font-size:8px}.suggestion-grid{grid-template-columns:1fr}.chat-empty{padding:12px 0}}

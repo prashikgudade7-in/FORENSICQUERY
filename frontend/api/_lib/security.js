@@ -57,12 +57,14 @@ export function ensureCsrfCookie(req, res) {
 
 export function assertSameOrigin(req) {
   const origin = req.headers.origin
-  const configured = process.env.APP_ORIGIN
-  const allowed = configured
-    ? [configured.replace(/\/$/, '')]
-    : process.env.NODE_ENV === 'production'
-      ? []
-      : ['http://127.0.0.1:5173', 'http://localhost:5173']
+  let allowed = []
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL) {
+    allowed = [`https://${process.env.VERCEL_URL.replace(/^https?:\\/\\//, '').replace(/\\/$/, '')}`]
+  } else if (process.env.APP_ORIGIN) {
+    allowed = [process.env.APP_ORIGIN.replace(/\\/$/, '')]
+  } else if (process.env.NODE_ENV !== 'production') {
+    allowed = ['http://127.0.0.1:5173', 'http://localhost:5173']
+  }
   if (!origin || !allowed.includes(origin)) {
     const error = new Error('Request origin is not allowed.')
     error.status = 403

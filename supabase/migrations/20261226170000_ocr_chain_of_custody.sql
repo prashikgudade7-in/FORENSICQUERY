@@ -153,3 +153,26 @@ DROP POLICY IF EXISTS evidence_events_insert_require_aal2 ON public.evidence_eve
 CREATE POLICY evidence_events_insert_require_aal2 ON public.evidence_events
   AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK ((auth.jwt() ->> 'aal') = 'aal2');
+
+CREATE OR REPLACE FUNCTION public.prevent_evidence_file_metadata_replacement()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF OLD.storage_path IS NOT NULL AND (
+    NEW.storage_path IS DISTINCT FROM OLD.storage_path
+    OR NEW.sha256 IS DISTINCT FROM OLD.sha256
+    OR NEW.file_name IS DISTINCT FROM OLD.file_name
+    OR NEW.file_size IS DISTINCT FROM OLD.file_size
+    OR NEW.mime_type IS DISTINCT FROM OLD.mime_type
+  ) THEN
+    RAISE EXCEPTION 'Stored evidence file metadata is immutable. Register a new evidence record for a replacement.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS evidence_file_metadata_immutable ON public.evidence_records;
+CREATE TRIGGER evidence_file_metadata_immutable
+BEFORE UPDATE ON public.evidence_records
+FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_file_metadata_replacement();

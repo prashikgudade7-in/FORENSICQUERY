@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
-const ACCESS_COOKIE = '__Host-fq_access'
-const REFRESH_COOKIE = '__Host-fq_refresh'
+const ACCESS_COOKIE = process.env.NODE_ENV === 'production' ? '__Host-fq_access' : 'fq_access'
+const REFRESH_COOKIE = process.env.NODE_ENV === 'production' ? '__Host-fq_refresh' : 'fq_refresh'
 const CSRF_COOKIE = 'fq_csrf'
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -95,7 +95,7 @@ export async function rateLimit(req, action, identity = '') {
     body: JSON.stringify({ p_rate_key: rateKey, p_limit: action === 'signin' ? 8 : 5, p_window_seconds: action === 'signin' ? 900 : 3600 }),
     signal: AbortSignal.timeout(5000),
   })
-  if (!response.ok) return false
+  if (!response.ok) return null
   return response.json()
 }
 

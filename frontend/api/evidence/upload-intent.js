@@ -47,7 +47,7 @@ export default async function handler(req, res) {
         source: typeof input.source === 'string' ? input.source.trim().slice(0, 500) : '',
         description: typeof input.description === 'string' ? input.description.trim().slice(0, 2000) : '',
         file_name: name, file_size: size, mime_type: mime,
-        storage_path: path, upload_status: 'upload_pending', integrity_label: 'Pending verification',
+        storage_path: path, upload_status: 'upload_pending', integrity_label: 'Pending review',
       },
     })
     if (!rows?.[0]) return reply(res, 503, { error: 'Evidence record could not be created.' })

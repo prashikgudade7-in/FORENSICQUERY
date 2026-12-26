@@ -1,70 +1,95 @@
 # FORENSICQUERY
 
-Evidence-backed investigation intelligence for fictional case materials.
+Evidence-led investigation workspace for organising fictional or authorised case materials.
 
-**Hackathon track:** FOR06 — ForensicQuery: Ask Questions Across Evidence
+**Hackathon track:** FOR06 — Ask Questions Across Evidence
 
-## Current status
-React + Vite frontend with investigation management, evidence metadata records, browser-side SHA-256 file hashing, activity history, JSON export, and printable reports. Data remains local to the browser.
+## Current implementation
+
+- Supabase Auth with same-origin serverless API routes and HttpOnly session cookies.
+- Mandatory AAL2/TOTP checks in the application API and database policies.
+- Owner-scoped investigation and evidence CRUD protected by PostgreSQL Row Level Security.
+- Private evidence storage with short-lived signed upload and download URLs.
+- Server-side file signature and SHA-256 verification (maximum 6 MiB per file).
+- Append-only evidence and investigation audit events.
+- Text extraction for UTF-8 TXT, LOG, CSV and JSON files.
+- PostgreSQL full-text search over evidence metadata and extracted text.
+- Source-retrieval Q&A that returns matching evidence excerpts and source identifiers.
+- Rule-based timestamp extraction and potential contradiction candidates.
+- Printable workspace reports and JSON export.
+
+## Important limitations
+
+- PDF, ZIP, image, audio and video files can be uploaded and hash-verified when they pass the file checks, but their contents are not currently extracted or indexed. PDF parsing, OCR, audio/video transcription and archive inspection remain future work.
+- File signature checks are not malware scanning and do not prove a file is safe.
+- Q&A is currently retrieval-based, not generative AI. It returns matched excerpts; it does not independently interpret evidence or establish findings.
+- Timeline and contradiction detection are deterministic heuristics. They can miss events and produce false positives. Every candidate requires human review against the original file.
+- The audit tables are append-only for normal authenticated application users, not tamper-proof against project/database administrators.
+- Live Supabase integration, two-account BOLA/RLS tests, storage lifecycle tests, backup/restore drills and production penetration testing remain outstanding.
 
 ## Requirements
-- Node.js LTS
+
+- Node.js 22 or later
 - npm
-- Git
+- A dedicated Supabase project for FORENSICQUERY
 
 ## Run locally (Windows PowerShell)
+
 ```powershell
-cd "$HOME\Documents\FORENSICQUERY\frontend"
-npm.cmd install
+cd "$HOME\Downloads\FORENSICQUERY-starter\FORENSICQUERY\frontend"
+npm.cmd ci
 npm.cmd run dev
 ```
 
-The Vite server binds to `127.0.0.1:5173` and does not expose itself to the local network.
+Vite binds to `127.0.0.1:5173`.
 
-## Safety and evidence principles
-- Use fictional or synthetic case materials for the hackathon demo.
-- AI responses must cite source documents and excerpts.
-- The system must clearly abstain when available evidence is insufficient.
-- AI-generated observations are leads for human review, not findings of guilt.
-- Uploaded files are data only and must never be executed.
-- The current evidence hashing flow reads a selected file in the browser (25 MB maximum) and stores only its metadata and SHA-256 digest in localStorage; file bytes are not uploaded or retained.
-- A calculated SHA-256 digest supports later comparison but does not, by itself, prove provenance, authenticity, or an unbroken chain of custody.
-- Keep API keys on the server; never put secrets in frontend code.
+Run the frontend and API unit tests:
 
-## Planned modules
-Dashboard · Investigations · Evidence Vault · AI Investigation · Analysis · Timeline · Reports · Settings
+```powershell
+npm.cmd test
+npm.cmd run build
+```
 
-## Backend API foundation
+## Server-side environment
 
-The Vercel serverless API lives in `frontend/api/`:
-- `GET /api/health` reports API availability and whether Supabase environment variables are configured.
-- `GET/POST /api/investigations` reads and creates authenticated investigations.
-- `GET/POST /api/evidence` reads and registers evidence metadata, including an optional SHA-256 digest.
-- API requests validate Supabase access tokens with Supabase Auth and use the caller's token for PostgREST requests. Row Level Security remains the database authorization boundary.
+Set these variables in the local serverless environment and Vercel project settings. Never prefix server secrets with `VITE_`.
 
-### Backend environment variables
-
-Configure these in the Vercel project settings (server-side environment only):
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
+- `APP_ORIGIN` — exact deployed HTTPS origin
 
-Never add a service-role key to frontend or public environment variables. The dedicated FORENSICQUERY Supabase project is provisioned and the production foundation migration is applied. The workspace UI still uses browser-local demo records; database-backed CRUD and private file upload are the next integration step.
+Do not configure a service-role key in the browser or application runtime. Database requests use the authenticated user's access token so that RLS applies to every record operation.
 
-The database schema uses owner-scoped RLS policies, a private evidence bucket, and append-only evidence audit events. Evidence records are archived rather than hard-deleted. This is not a tamper-proof legal chain of custody: project administrators can still alter database records. The current frontend does not yet upload file bytes to object storage.
+## Database migrations
 
+Migration files are in `frontend/supabase/migrations/`. They include the core schema, authentication/security controls, evidence upload lifecycle, document search, and investigation audit history.
 
-## Authentication setup
+Before applying anything to a real project:
+1. Inspect the project's migration history.
+2. Compare the applied schema with every migration in timestamp order.
+3. Confirm that the project is dedicated to FORENSICQUERY.
+4. Back up the database.
+5. Apply only unapplied migrations, then run the live RLS and storage tests.
 
-The frontend now includes a Supabase Auth gate with email/password sign-in, account creation, session restoration, token refresh, and sign-out.
+Do not assume that a migration file has been applied because it exists in this repository. In particular, document search and investigation audit require the later migrations that add their columns, functions and tables. Enable TOTP verification in Supabase Auth settings before allowing workspace access.
 
-1. Create a dedicated Supabase project for FORENSICQUERY. Do not reuse a database belonging to another application.
-2. Apply the SQL migration in `frontend/supabase/migrations/` to that project.
-3. Copy `frontend/.env.example` to `frontend/.env.local` and set:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY` (or the project's publishable key)
-4. Set the Vercel server-side variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the same project values.
-5. In Supabase Auth URL configuration, allow the local Vite URL and the production FORENSICQUERY domain. Configure email confirmation according to the intended launch policy.
+## API overview
 
-The browser stores the Supabase session using a dedicated localStorage key, following the browser-client session pattern. Protect the app against cross-site scripting, never expose a service-role/secret key, and keep RLS enabled on all exposed tables. The server API independently validates each bearer token before database access.
+- `/api/auth/*` — sign-in, sign-up, session, sign-out and MFA.
+- `/api/investigations` — owner-scoped investigation CRUD.
+- `/api/evidence` — evidence metadata and archive operations.
+- `/api/evidence/upload-intent`, `finalize`, `download`, `process`, `search` — private object lifecycle and document retrieval.
+- `/api/ask` — source-retrieval Q&A.
+- `/api/analysis/timeline` — timestamped source-line extraction.
+- `/api/analysis/contradictions` — potential opposite-status signals for review.
+- `/api/audit` — combined evidence and investigation audit history.
+- `/api/health` — API/configuration status only; it does not prove database readiness.
 
-Until the project variables are configured for the deployment, the sign-in screen intentionally remains in setup mode and the workspace is not accessible. Existing browser-local demo data is not automatically migrated into the new database.
+## Evidence principles
+
+- Use fictional or authorised case materials.
+- Preserve original files and verify every excerpt against its source.
+- Treat automated observations as leads for human review, not findings of guilt or proof of intent.
+- A SHA-256 digest supports later integrity comparison but does not, by itself, prove provenance or an unbroken chain of custody.
+- Never execute uploaded files.
+- Keep secrets server-side and out of logs, screenshots and source control.

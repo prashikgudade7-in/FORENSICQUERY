@@ -19,7 +19,7 @@ export function extractTimeline(records) {
   const events = []
   let linesProcessed = 0
   for (const record of records) {
-    const lines = String(record.extracted_text || '').slice(0, MAX_TEXT_PER_RECORD).split(/\r?\n/)
+    const lines = String(record.extracted_text || record.ocr_text || '').slice(0, MAX_TEXT_PER_RECORD).split(/\r?\n/)
     for (let index = 0; index < lines.length; index++) {
       if (++linesProcessed > MAX_ANALYSIS_LINES || events.length >= MAX_TIMELINE_EVENTS) break
       const line = lines[index]

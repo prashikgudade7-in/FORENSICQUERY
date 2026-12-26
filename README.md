@@ -41,6 +41,7 @@ cd "$HOME\Downloads\FORENSICQUERY-starter\FORENSICQUERY\frontend"
 npm.cmd ci
 npx.cmd vercel login
 npx.cmd vercel link
+npx.cmd vercel env pull .env.local
 ```
 
 Set `APP_ORIGIN=http://localhost:3000` in the uncommitted `.env.local`, then run the full frontend + serverless API stack:
@@ -86,10 +87,10 @@ Do not assume that a migration file has been applied because it exists in this r
 AI generation is disabled by default. To enable it deliberately, configure these server-side Vercel variables:
 
 - `AI_GATEWAY_ENABLED=true`
-- `AI_GATEWAY_MODEL=provider/model` — choose an exact current ID from the public AI Gateway model catalog.
+- `AI_GATEWAY_MODEL=provider/model` — choose an exact current ID from the public `https://ai-gateway.vercel.sh/v1/models` catalog.
 - `AI_GATEWAY_API_KEY` — optional when the Vercel deployment supplies an OIDC token.
 
-Only retrieved excerpts (not original uploaded files) are sent to AI Gateway. Review the provider's data handling terms before enabling this for sensitive evidence. Requests are rate-limited, answers must cite IDs from the retrieved source set, and the application falls back to retrieval-only mode if generation is unavailable. No live AI request or spend test has been performed as part of this code change.
+Only retrieved excerpts (not original uploaded files) are sent to AI Gateway. Review the provider's data handling terms before enabling this for sensitive evidence. Requests are rate-limited, answers must cite IDs from the retrieved source set, and the application falls back to retrieval-only mode if generation is unavailable. For local OIDC, `vercel env pull` provides `VERCEL_OIDC_TOKEN`; refresh it when its 12-hour lifetime expires. No live AI request or spend test has been performed as part of this code change.
 
 ## Vercel deployment preparation
 

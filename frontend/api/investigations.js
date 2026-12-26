@@ -1,4 +1,4 @@
-import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const categories = new Set(['Digital forensics','Document analysis','Timeline analysis','Incident review','Other'])
@@ -18,6 +18,10 @@ export default async function handler(req, res) {
   if (auth.error) return reply(res, auth.status, { error: auth.error })
 
   try {
+    if (!(await consumeRateLimit(auth, 'investigations'))) {
+      res.setHeader('Retry-After', '60')
+      return reply(res, 429, { error: 'Too many requests. Please wait one minute and try again.' })
+    }
     if (req.method === 'GET') {
       const rows = await databaseRequest(auth, 'investigations', {
         query: 'select=id,title,category,status,description,created_at,updated_at&order=updated_at.desc',

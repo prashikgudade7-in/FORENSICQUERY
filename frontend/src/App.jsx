@@ -64,9 +64,7 @@ function App({ user, onSignOut }) {
     let live = true
     loadWorkspace().then(data => {
       if (!live) return
-      let cached = {}
-      try { cached = JSON.parse(localStorage.getItem(KEY) || '{}') } catch {}
-      setStore({ ...data, activity: cached.activity || [], conversations: [] })
+      setStore({ ...data, conversations: [] })
     }).catch(error => { if (live) setNotice('Database connection failed: ' + error.message) })
     return () => { live = false }
   }, [])

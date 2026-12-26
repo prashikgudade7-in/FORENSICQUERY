@@ -258,7 +258,7 @@ function RecordForm({type,initial,cases,onSave,onCancel}) {
       }
       onSave(type==='case'
         ? {title:form.title.trim(),type:form.type,status:form.status,description:form.description.trim()}
-        : {name:form.name.trim(),type:form.type,source:form.source.trim(),description:form.description.trim(),integrity:form.integrity,caseId:form.caseId,file:fileMetadata})
+        : {name:form.name.trim(),type:form.type,source:form.source.trim(),description:form.description.trim(),integrity:form.integrity,caseId:form.caseId,file:fileMetadata,uploadFile:selectedFile})
     } catch(err) {
       setError(err.message || 'Could not calculate the file hash.')
     } finally {

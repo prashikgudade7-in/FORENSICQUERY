@@ -1,0 +1,177 @@
+# FORENSICQUERY production release runbook
+
+This repository is the application source. A successful CI run is not a production release: a dedicated Supabase project, Vercel project, environment configuration, domain, and live acceptance tests are still required.
+
+## 1. Release architecture
+
+- Frontend: React 18 + Vite 6, served by Vercel.
+- API: Vercel serverless functions under `frontend/api`.
+- Database and authentication: dedicated Supabase project.
+- Evidence storage: private Supabase Storage bucket `forensic-evidence`.
+- Authentication: email/password plus TOTP MFA; protected workspace routes require AAL2.
+- AI: disabled by default. Optional Vercel AI Gateway receives retrieved text excerpts only.
+
+Never use a Supabase service-role key in browser code or expose it through a `VITE_*` variable. The application currently uses the publishable/anon key and the authenticated user's session for database and storage operations.
+
+## 2. Required release environment
+
+Create a new, dedicated Supabase project for FORENSICQUERY. Do not reuse a database that contains unrelated applications or real case records.
+
+Configure these Vercel environment variables for **Production**, **Preview**, and **Development** only where appropriate:
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `SUPABASE_URL` | Yes | HTTPS project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase publishable key (or legacy anon key supported by API) |
+| `APP_ORIGIN` | Yes | Exact deployed origin, e.g. `https://your-domain.example`; no trailing slash |
+| `AI_GATEWAY_ENABLED` | No | Keep `false` until AI privacy, budget and provider settings are approved |
+| `AI_GATEWAY_MODEL` | No | Provider/model identifier |
+| `AI_GATEWAY_API_KEY` | No | Server-side only; never expose to the browser |
+
+Do not commit actual credentials, tokens, database passwords, or user data.
+
+## 3. Database migration sequence
+
+Apply migrations to the dedicated project in timestamp order using Supabase CLI or the Supabase SQL migration workflow:
+
+1. `20261220100000_forensicquery_core.sql`
+2. `20261226000100_production_foundation.sql`
+3. `20261226000300_security_controls.sql`
+4. `20261226000400_evidence_object_lifecycle.sql`
+5. `20261226000500_document_search.sql`
+6. `20261226000600_investigation_audit.sql`
+7. `20261226000700_audit_event_types.sql`
+8. `20261226000800_report_audit.sql`
+9. `20261226000900_user_scoped_rate_limits.sql`
+
+**Migration-history warning:** migration `20261226000300_security_controls.sql` was edited during pre-release development. If that migration was applied to any database before the latest commit, do not edit migration history or blindly re-run it. Inspect the database migration history and actual policies first; create a new forward-only corrective migration for any already-applied database. The recommended release target is a fresh, dedicated project.
+
+Before applying migrations to a non-empty database:
+- Take a recoverable backup and verify restore access.
+- Inspect Supabase migration history.
+- Confirm there are no unrelated tables, policies, buckets, or data to overwrite.
+- Review each SQL migration in the PR diff.
+- Run the migrations in a staging project first.
+
+## 4. Supabase Auth and Storage configuration
+
+In Supabase Auth:
+- Set the production Site URL to the exact application origin.
+- Add the production origin and approved preview origins to redirect URL allowlists.
+- Configure email confirmation and password policies.
+- Enable TOTP MFA in the Auth provider settings.
+- Test enrollment, verification, challenge, session refresh, sign-out and recovery with real test accounts.
+- Confirm the application receives an AAL2 access token after MFA verification.
+
+In Supabase Storage:
+- Confirm `forensic-evidence` exists and is private.
+- Confirm the bucket size limit is 6 MiB after migrations.
+- Confirm only the intended evidence MIME types are accepted.
+- Confirm object policies enforce owner scope and AAL2.
+- Test upload, finalize, download, archive cleanup and evidence reassignment.
+
+Do not place real sensitive evidence in staging. Use synthetic test files.
+
+## 5. Vercel project configuration
+
+Set the Vercel project Root Directory to `frontend`.
+
+- Install command: `npm ci`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Node.js: 26.x (matches `frontend/.nvmrc` and `package.json`)
+- Ensure API routes under `frontend/api` are deployed as serverless functions.
+- Attach the production domain only after staging acceptance tests pass.
+- Keep deployment protection enabled for preview environments containing test data.
+
+## 6. Local validation on Windows
+
+From the `frontend` directory:
+
+```powershell
+npm.cmd ci
+npm.cmd audit --audit-level=high
+npm.cmd test
+npm.cmd run build
+```
+
+The GitHub Actions workflow performs dependency audit, serverless API syntax checks, API tests and production build. A green CI run validates code in GitHub's runner; it does not validate external Supabase or Vercel configuration.
+
+## 7. Live staging acceptance tests
+
+Use at least two separate test accounts (Account A and Account B).
+
+### Authentication
+- Sign up, email confirmation, sign in and sign out.
+- Enroll and verify TOTP MFA.
+- Confirm AAL1 sessions cannot access protected data.
+- Confirm AAL2 session works.
+- Refresh and revoke sessions.
+- Verify cookies are HttpOnly, Secure in production, SameSite=Lax and host-only.
+
+### Authorization and isolation
+- Account A cannot read, update, archive, process, download or search Account B's investigation/evidence.
+- Account A cannot attach evidence to Account B's investigation.
+- Direct REST and Storage API calls cannot bypass RLS.
+- Anonymous and unauthenticated access is denied.
+- Rate limits reject repeated requests and fail closed if the limiter is unavailable.
+
+### Evidence lifecycle
+- Upload valid sample files for every supported type.
+- Reject mismatched extension/MIME/signature and oversized files.
+- Confirm the server-calculated SHA-256 matches an independent local digest.
+- Verify uploaded evidence is immutable and private.
+- Test evidence reassignment between investigations; processing and downloads must continue to work.
+- Archive evidence and verify the signed download route denies it.
+- Confirm storage cleanup succeeds or is surfaced as pending for operator action.
+
+### Processing and analysis
+- Process TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV.
+- Reject unsupported PDF/image/audio/video/ZIP processing with an explicit message.
+- Verify extracted line references, search snippets and source IDs against the original file.
+- Verify Q&A cites only returned evidence IDs and falls back safely if AI is disabled or unavailable.
+- Verify timeline and contradiction results are labelled as candidates requiring manual review.
+
+### Audit and reporting
+- Confirm upload, verification, processing, view, export, archive and investigation lifecycle events.
+- Verify audit queries are owner-scoped.
+- Confirm report exports contain source identifiers and limitations.
+- Do not represent the current audit log as tamper-proof or as a legally certified chain of custody.
+
+## 8. Current product limitations that block a full forensic production claim
+
+- OCR and scanned-PDF/image extraction are not implemented.
+- PDF text extraction is not implemented.
+- Malware scanning and quarantine are not implemented.
+- Large/resumable uploads are not implemented; the cap is 6 MiB.
+- Current contradiction analysis is heuristic and produces candidates, not validated findings.
+- Timeline extraction recognizes a limited set of timestamp formats.
+- AI answers are not independently verified and must be checked against original evidence.
+- Audit events are owner-scoped and append-only through normal application permissions, but are not a tamper-proof forensic ledger.
+- Live Supabase end-to-end, two-account BOLA, backup/restore, and production-domain tests have not been completed.
+
+Do not market the product as a certified forensic platform, evidentiary authority, or legally validated chain-of-custody system until those gaps are addressed and independently reviewed.
+
+## 9. Release gates
+
+A release is eligible for production only after all of these are true:
+
+- [ ] Staging migrations applied and verified.
+- [ ] Supabase Auth and TOTP configuration verified.
+- [ ] Two-account authorization tests pass against live staging.
+- [ ] Evidence lifecycle and Storage policies pass live tests.
+- [ ] Backups and restore procedure are verified.
+- [ ] CI passes on the exact release commit.
+- [ ] Vercel staging build and serverless routes pass smoke tests.
+- [ ] Accessibility, browser and mobile checks pass.
+- [ ] Privacy policy, terms, retention and incident-response procedures are approved.
+- [ ] OCR/parser, malware-scanning and audit-integrity product decisions are resolved.
+- [ ] Production owner explicitly approves migration, deployment and domain cutover.
+
+## 10. Rollback
+
+- Keep the previous Vercel deployment available for instant rollback.
+- Do not use destructive schema rollback against evidence data.
+- Prefer forward-only corrective migrations.
+- Before any database migration, retain a verified backup and record the migration version.
+- If a release exposes data across accounts, disable the affected API route or deployment immediately, preserve logs, rotate affected credentials and investigate before restoring service.

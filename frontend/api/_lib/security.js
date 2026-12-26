@@ -1,0 +1,106 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+
+const ACCESS_COOKIE = '__Host-fq_access'
+const REFRESH_COOKIE = '__Host-fq_refresh'
+const CSRF_COOKIE = 'fq_csrf'
+const MAX_BODY_BYTES = 64 * 1024
+
+export function cookies(req) {
+  return Object.fromEntries(String(req.headers.cookie || '').split(';').map(part => {
+    const index = part.indexOf('=')
+    return index < 0 ? ['', ''] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())]
+  }).filter(([key]) => key))
+}
+
+function cookieOptions(req, httpOnly, maxAge) {
+  const secure = process.env.NODE_ENV === 'production'
+  return `Path=/; SameSite=Lax; Max-Age=${maxAge}; ${httpOnly ? 'HttpOnly; ' : ''}${secure ? 'Secure; ' : ''}`
+}
+
+export function setSessionCookies(res, req, session) {
+  const options = cookieOptions(req, true, Math.max(60, Math.min(Number(session.expires_in) || 3600, 86400)))
+  const refreshOptions = cookieOptions(req, true, 60 * 60 * 24 * 30)
+  res.setHeader('Set-Cookie', [
+    `${ACCESS_COOKIE}=${encodeURIComponent(session.access_token)}; ${options}`,
+    `${REFRESH_COOKIE}=${encodeURIComponent(session.refresh_token)}; ${refreshOptions}`,
+  ])
+}
+
+export function clearSessionCookies(res, req) {
+  const expired = cookieOptions(req, true, 0)
+  res.setHeader('Set-Cookie', [
+    `${ACCESS_COOKIE}=; ${expired}`,
+    `${REFRESH_COOKIE}=; ${expired}`,
+  ])
+}
+
+export function ensureCsrfCookie(req, res) {
+  const existing = cookies(req)[CSRF_COOKIE]
+  const token = existing && /^[a-f0-9]{64}$/.test(existing) ? existing : randomBytes(32).toString('hex')
+  if (token !== existing) {
+    const secure = process.env.NODE_ENV === 'production'
+    const current = res.getHeader('Set-Cookie')
+    const values = Array.isArray(current) ? current : current ? [current] : []
+    values.push(`${CSRF_COOKIE}=${token}; Path=/; SameSite=Lax; Max-Age=86400; ${secure ? 'Secure; ' : ''}`)
+    res.setHeader('Set-Cookie', values)
+  }
+  return token
+}
+
+export function assertSameOrigin(req) {
+  const origin = req.headers.origin
+  const configured = process.env.APP_ORIGIN
+  const allowed = configured
+    ? [configured.replace(/\/$/, '')]
+    : process.env.NODE_ENV === 'production'
+      ? []
+      : ['http://127.0.0.1:5173', 'http://localhost:5173']
+  if (!origin || !allowed.includes(origin)) {
+    const error = new Error('Request origin is not allowed.')
+    error.status = 403
+    throw error
+  }
+}
+
+export function verifyCsrf(req) {
+  assertSameOrigin(req)
+  const cookie = cookies(req)[CSRF_COOKIE] || ''
+  const header = String(req.headers['x-csrf-token'] || '')
+  if (!cookie || !header || cookie.length !== header.length ||
+      !timingSafeEqual(Buffer.from(cookie), Buffer.from(header))) {
+    const error = new Error('CSRF validation failed. Refresh the page and retry.')
+    error.status = 403
+    throw error
+  }
+}
+
+export function checkBodySize(req) {
+  const length = Number(req.headers['content-length'] || 0)
+  if (length > MAX_BODY_BYTES) {
+    const error = new Error('Request body exceeds the allowed size.')
+    error.status = 413
+    throw error
+  }
+}
+
+export async function rateLimit(req, action, identity = '') {
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY
+  if (!url || !key) return false
+  const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim()
+  const rateKey = createHash('sha256').update(`${action}: ${ip}: ${identity.toLowerCase()}`).digest('hex')
+  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/consume_auth_rate_limit`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_rate_key: rateKey, p_limit: action === 'signin' ? 8 : 5, p_window_seconds: action === 'signin' ? 900 : 3600 }),
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok) return false
+  return response.json()
+}
+
+export function applyApiHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+}

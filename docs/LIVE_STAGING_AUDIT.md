@@ -1,7 +1,7 @@
 # FORENSICQUERY live staging audit
 
 **Inspection date:** 2026-12-26  
-**Method:** Read-only inspection of the connected Supabase and Vercel projects. No live database, environment variable, domain, or deployment settings were changed.
+**Method:** Read-only inspection of the connected Supabase project and Vercel deployments/environment inventory. After the audit, the non-secret Vercel Production `APP_ORIGIN` setting was configured to the project's existing verified default domain. No database migrations, production deployment, domain cutover, or billing changes were performed.
 
 ## Supabase project
 
@@ -66,7 +66,7 @@ The connected project is `forensicquery-frontend` under the Hobby team.
 - Default function region: `iad1`.
 - Supabase project region: `ap-south-1`; the function region is geographically distant and should be aligned to a supported nearby region after checking plan availability.
 - Environment variable names included `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
-- `APP_ORIGIN` was absent from the inspected environment variable list.
+- `APP_ORIGIN` was initially absent and has since been configured for Production as `https://forensicquery-frontend.vercel.app`. Preview requests use Vercel's deployment-specific `VERCEL_URL`; development uses the local origin.
 - Legacy `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` entries were also present; the current application uses server-side Supabase variables and should not need those browser-build variables.
 - Preview SSO protection is enabled.
 
@@ -80,18 +80,18 @@ The latest inspected Vercel deployment failed with:
 
 Vercel reported the Hobby limit of 12 Serverless Functions per deployment. The previous repository exposed 18 API route files.
 
-The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest GitHub Actions run validated 81 tests and the production frontend build successfully.
+The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest verified GitHub Actions run for feature commit `fa32242ea1ef5ca312de0394763a9dbccb8a2cf8` passed **109 tests, 0 failures**, dependency audit, API syntax checks and the production frontend build. CodeQL also passed for that feature tree.
 
 ### Preview deployment status
 
 Vercel has a **READY** protected Preview deployment for an earlier branch commit (`3698eb597a82915c423f59cfee7adbc8f92734d0`). Its Vite production build completed successfully on Node 26, confirming that the consolidated single-function architecture passes Vercel's build pipeline and no longer hits the earlier 12-function limit. This preview predates the latest OCR, audit and migration changes and is not a validation of the current branch head. Preview SSO protection is enabled, so an authenticated browser/API smoke test remains outstanding.
 
-A separate manual preview-deployment API request was rejected because the account exceeded its free deployment API quota (more than 100 deployments; retry window reported as 24 hours). No production deployment was created. After the quota resets, use the connected Git integration or Vercel dashboard to deploy the current branch head; do not change billing settings automatically.
+The current feature branch head has no Vercel Preview deployment yet. The latest READY Production deployment is still from the older `main` commit `efae548f53f14dcd6d94e462661004657d7e3721`; its alias is `forensicquery-frontend.vercel.app`. Earlier manual preview deployment attempts were blocked by the free deployment API quota (more than 100 deployments; retry window reported as 24 hours). After the quota resets, deploy the current branch head to a protected Preview using the connected Git integration or Vercel dashboard; do not change billing settings automatically. The existing Production deployment is not the current feature branch.
 
 ## Release blockers
 
 1. Reconcile the live Supabase schema and security policies with the application code.
-2. Configure the exact production `APP_ORIGIN`.
+2. `APP_ORIGIN` is now configured for the existing Vercel Production domain; verify it again when a custom production domain is selected.
 3. Confirm TOTP MFA is enabled and verify AAL2 with real test accounts.
 4. Align Vercel function region with the Supabase region where supported.
 5. Deploy the consolidated API to a protected preview after Vercel's deployment quota permits.

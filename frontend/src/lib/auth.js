@@ -1,6 +1,6 @@
 const SESSION_KEY = 'forensicquery-auth-v1'
 const API_URL = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
-const API_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+const API_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const authConfigured = Boolean(API_URL && API_KEY)
 
@@ -14,7 +14,7 @@ function readSession() {
 }
 
 async function request(path, body, token) {
-  if (!authConfigured) throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to frontend/.env.local.')
+  if (!authConfigured) throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to frontend/.env.local.')
   const response = await fetch(`${API_URL}/auth/v1/${path}`, {
     method: 'POST',
     headers: {

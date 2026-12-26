@@ -3,8 +3,8 @@ import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, repl
 
 export const config = { api: { bodyParser: false } }
 const BUCKET = 'forensic-evidence'
-const MAX_BYTES = 25 * 1024 * 1024
-const TYPES = {
+export const MAX_BYTES = 25 * 1024 * 1024
+export const TYPES = {
   '.pdf': 'application/pdf', '.txt': 'text/plain', '.log': 'text/plain', '.csv': 'text/csv',
   '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.png': 'image/png', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
@@ -17,7 +17,7 @@ function originAllowed(req) {
   const proto = req.headers['x-forwarded-proto'] || (host?.startsWith('localhost') ? 'http' : 'https')
   return Boolean(origin && host && origin === `${proto}://${host}`)
 }
-function cleanName(value) {
+export function cleanName(value) {
   try { value = decodeURIComponent(String(value || '')) } catch { return null }
   if (typeof value !== 'string' || !value || value.length > 180 || value === '.' || value === '..' ||
       /[\\/\\\\\x00-\x1f\x7f]/.test(value)) return null
@@ -33,7 +33,7 @@ async function readLimited(req) {
   if (!size) throw Object.assign(new Error('Empty files cannot be uploaded.'), { status: 400 })
   return Buffer.concat(chunks, size)
 }
-function validContent(buffer, ext) {
+export function validContent(buffer, ext) {
   const starts = (...bytes) => bytes.every((byte, i) => buffer[i] === byte)
   if (ext === '.pdf') return buffer.subarray(0, 5).toString() === '%PDF-'
   if (ext === '.png') return starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a)

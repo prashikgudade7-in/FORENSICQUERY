@@ -179,3 +179,6 @@
 .mfa-enrollment{display:grid;gap:12px;margin-top:15px;padding:13px;border:1px solid var(--border);border-radius:7px;background:var(--surface2)}
 .mfa-enrollment>p{font-size:10px;color:var(--muted)}.mfa-enrollment img{width:180px;height:180px;object-fit:contain;background:white;padding:8px;border-radius:6px}
 .mfa-enrollment label{display:grid;gap:6px;font-size:10px;color:var(--muted)}.mfa-enrollment input{width:100%;padding:9px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text)}
+
+.custody-chain-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:11px;border:1px solid var(--border);border-radius:7px;background:var(--surface2)}
+.custody-chain-status{font-size:9px;color:var(--muted);font-weight:700}.custody-chain-status.verified{color:var(--green)}.custody-chain-status.mismatch{color:#e16b6b}.custody-chain-status.unavailable{color:var(--amber)}

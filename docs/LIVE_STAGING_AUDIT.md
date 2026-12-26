@@ -1,0 +1,100 @@
+# FORENSICQUERY live staging audit
+
+**Inspection date:** 2026-12-26  
+**Method:** Read-only inspection of the connected Supabase and Vercel projects. No live database, environment variable, domain, or deployment settings were changed.
+
+## Supabase project
+
+The connected dedicated project is named `FORENSICQUERY`, is active/healthy, and is hosted in `ap-south-1`.
+
+### Migration history observed
+
+The project reports two applied migrations:
+
+- `20261226122249` — `forensicquery_production_foundation`
+- `20261226131623` — `persist_evidence_text_extracts`
+
+These names do not match the repository's current migration filenames. Do not blindly run a migration push or assume repository migration state is synchronized.
+
+### Current schema gaps
+
+The live public schema currently contains only:
+
+- `investigations`
+- `evidence_records`
+- `evidence_events`
+
+The following application dependencies were not present at inspection time:
+
+- `investigation_events` table.
+- `user_rate_limits` table.
+- `public.search_evidence(text, integer)` RPC.
+- `public.consume_user_rate_limit(text)` RPC.
+- Evidence processing lifecycle columns: `upload_status`, `processing_status`, `processed_at`, `processing_error`, and `file_verified_at`.
+- Full-text `search_vector` column/index.
+- Investigation audit schema and report audit event vocabulary.
+
+The live `evidence_events.actor_id` column was nullable, while current application policy expects actor attribution to be mandatory.
+
+RLS is enabled on the three existing public tables, but the inspected policy set did not include the current AAL2 restrictive policies. The tables did not have FORCE ROW LEVEL SECURITY enabled.
+
+### Storage gaps
+
+The `forensic-evidence` bucket is private, but its live settings were:
+
+- File size limit: 50 MiB (application limit: 6 MiB).
+- Allowed MIME types: unset.
+- Existing policies: owner-scoped read and upload.
+- Missing at inspection time: the current delete policy, exact registered-object-path checks, archived-object read denial, and AAL2 restrictive storage policy.
+
+### Runtime impact
+
+The current backend calls `consume_user_rate_limit` during authentication and uses `search_evidence`, processing columns, and investigation audit tables. Because those dependencies were absent, the current app cannot pass live API smoke tests against this database yet, even though repository CI passes.
+
+### Safe next step
+
+Prepare a forward-only schema reconciliation migration based on the actual live schema and compare it against every existing policy, constraint, function and index. Back up the project first. Apply changes only after reviewing the migration plan and confirming the target database. Do not reset the project or overwrite its migration history.
+
+## Vercel project
+
+The connected project is `forensicquery-frontend` under the Hobby team.
+
+### Observed configuration
+
+- Framework: Vite.
+- Project Node setting: 22.x; the repository declares Node 26.x, which Vercel selected from the package engine declaration during the inspected build.
+- Default function region: `iad1`.
+- Supabase project region: `ap-south-1`; the function region is geographically distant and should be aligned to a supported nearby region after checking plan availability.
+- Environment variable names included `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+- `APP_ORIGIN` was absent from the inspected environment variable list.
+- Legacy `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` entries were also present; the current application uses server-side Supabase variables and should not need those browser-build variables.
+- Preview SSO protection is enabled.
+
+No environment variable values were read or recorded.
+
+### Deployment blocker found and addressed in repository
+
+The latest inspected Vercel deployment failed with:
+
+`exceeded_serverless_functions_per_deployment`
+
+Vercel reported the Hobby limit of 12 Serverless Functions per deployment. The previous repository exposed 18 API route files.
+
+The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest GitHub Actions run validated 81 tests and the production frontend build successfully.
+
+### Deployment quota
+
+A non-production preview deployment was attempted for the consolidated branch. Vercel rejected the API request because the account exceeded its free deployment API quota (more than 100 deployments; retry window reported as 24 hours). No production deployment was created. Use the Vercel dashboard/connected Git integration after the quota resets, or resolve the plan limit through the account owner; do not change billing settings automatically.
+
+## Release blockers
+
+1. Reconcile the live Supabase schema and security policies with the application code.
+2. Configure the exact production `APP_ORIGIN`.
+3. Confirm TOTP MFA is enabled and verify AAL2 with real test accounts.
+4. Align Vercel function region with the Supabase region where supported.
+5. Deploy the consolidated API to a protected preview after Vercel's deployment quota permits.
+6. Run two-account RLS/BOLA, upload/download, archive, search, audit and MFA tests against staging.
+7. Verify backup and restore before production cutover.
+8. Resolve product limitations listed in the main production runbook (PDF/OCR, malware scanning, audit tamper-evidence, and independent forensic validation).
+
+This report is an operational snapshot, not a security certification. Re-run the checks before release because project settings and schema may change.

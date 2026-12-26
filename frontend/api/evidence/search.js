@@ -15,14 +15,14 @@ export default async function handler(req, res) {
       method: 'POST',
       body: { p_query: query, p_limit: 25 },
     })
-    await Promise.all((results || []).map(row => databaseRequest(auth, 'evidence_events', {
-      method: 'POST',
-      body: {
+    try {
+      const auditRows = (results || []).map(row => ({
         owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: row.evidence_id,
         event_type: 'viewed',
         details: { note: 'Evidence returned by full-text search.', query_length: query.length },
-      },
-    }).catch(() => null)))
+      }))
+      if (auditRows.length) await databaseRequest(auth, 'evidence_events', { method: 'POST', body: auditRows })
+    } catch { /* Search remains available if audit storage is temporarily unavailable. */ }
     return reply(res, 200, { query, results: results || [] })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))

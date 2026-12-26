@@ -1,4 +1,4 @@
-import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
+import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
 
 const BUCKET = 'forensic-evidence'
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -7,6 +7,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
   const auth = await authenticate(req)
   if (auth.error) return reply(res, auth.status, { error: auth.error })
+  const limited = await enforceActionRateLimit(req, auth, 'download', res)
+  if (limited) return limited
   try {
     const id = req.body?.id
     if (!idPattern.test(id || '')) return reply(res, 400, { error: 'A valid evidence id is required.' })

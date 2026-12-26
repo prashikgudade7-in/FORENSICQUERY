@@ -24,7 +24,7 @@ export default function AuthGate() {
 
   useEffect(()=>{
     let active=true
-    restoreSession().then(value=>{if(active)setSession(value)}).catch(()=>{if(active)setSession(null)}).finally(()=>{if(active)setChecking(false)})
+    restoreSession().then(value=>{if(active){if(value?.needsMfa){setMfaLogin(value);setSession(null)}else setSession(value)}}).catch(()=>{if(active)setSession(null)}).finally(()=>{if(active)setChecking(false)})
     return ()=>{active=false}
   },[])
 

@@ -50,15 +50,18 @@ export default async function handler(req, res) {
       },
     })
     if (!updated?.[0]) return reply(res, 409, { error: 'Evidence state changed during verification. Retry or contact support.' })
-    await databaseRequest(auth, 'evidence_events', {
-      method: 'POST',
-      body: {
-        owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
-        event_type: 'hash_checked',
-        details: { note: 'Uploaded object verified by server-side file signature and SHA-256 checks.' },
-      },
-    })
-    return reply(res, 200, { success: true, evidence: updated[0] })
+    let auditRecorded = true
+    try {
+      await databaseRequest(auth, 'evidence_events', {
+        method: 'POST',
+        body: {
+          owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
+          event_type: 'hash_checked',
+          details: { note: 'Uploaded object verified by server-side file signature and SHA-256 checks.' },
+        },
+      })
+    } catch { auditRecorded = false }
+    return reply(res, 200, { success: true, evidence: updated[0], audit_recorded: auditRecorded })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))
   }

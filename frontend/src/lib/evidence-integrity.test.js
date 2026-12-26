@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { verifySha256 } from '../../api/_lib/integrity.js'
 
 test('verifies a matching SHA-256 digest using stored bytes', () => {
   const bytes = Buffer.from('forensicquery synthetic fixture')
-  const expected = 'b9c49cc4a1e420b7f47cb25cddf3c4e6e1b31a9ef48f9d80e5bdfde4c1b14f3d'
+  const expected = createHash('sha256').update(bytes).digest('hex')
   const result = verifySha256(bytes, expected)
-  assert.equal(result.actual.length, 64)
-  assert.equal(result.verified, false)
-  assert.equal(verifySha256(bytes, result.actual).verified, true)
+  assert.equal(result.actual, expected)
+  assert.equal(result.verified, true)
 })
 
 test('rejects malformed or mismatched stored digests without throwing', () => {

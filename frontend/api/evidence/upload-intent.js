@@ -1,0 +1,71 @@
+import { randomUUID } from 'node:crypto'
+import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
+
+const BUCKET = 'forensic-evidence'
+const MAX_BYTES = 6 * 1024 * 1024
+const mimeByExtension = {
+  '.pdf':'application/pdf','.json':'application/json','.zip':'application/zip',
+  '.txt':'text/plain','.log':'text/plain','.csv':'text/csv',
+  '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp',
+  '.mp3':'audio/mpeg','.wav':'audio/wav','.mp4':'video/mp4',
+}
+const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
+  const auth = await authenticate(req)
+  if (auth.error) return reply(res, auth.status, { error: auth.error })
+  try {
+    const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const name = typeof input.file_name === 'string' ? input.file_name.trim() : ''
+    const mime = typeof input.mime_type === 'string' ? input.mime_type.toLowerCase() : ''
+    const size = Number(input.file_size)
+    const extension = name.slice(name.lastIndexOf('.')).toLowerCase()
+    if (!name || name.length > 255 || /[\\/\u0000-\u001f\u007f]/.test(name) || name === '.' || name === '..' ||
+        !Number.isSafeInteger(size) || size < 1 || size > MAX_BYTES ||
+        !mimeByExtension[extension] || mimeByExtension[extension] !== mime) {
+      return reply(res, 400, { error: 'Invalid file metadata. Supported files must be between 1 byte and 6 MiB.' })
+    }
+    const investigationId = input.investigation_id || null
+    if (investigationId && !idPattern.test(investigationId)) return reply(res, 400, { error: 'Investigation ID is invalid.' })
+    if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) return reply(res, 400, { error: 'Evidence name is required.' })
+
+    const evidenceId = randomUUID()
+    const safeName = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180)
+    const path = `${auth.user.id}/${investigationId || 'unlinked'}/${evidenceId}/${safeName}`
+    const rows = await databaseRequest(auth, 'evidence_records', {
+      method: 'POST',
+      body: {
+        id: evidenceId, owner_id: auth.user.id, investigation_id: investigationId,
+        name: input.name.trim(), evidence_type: input.evidence_type || 'Other',
+        source: typeof input.source === 'string' ? input.source.trim().slice(0, 500) : '',
+        description: typeof input.description === 'string' ? input.description.trim().slice(0, 2000) : '',
+        file_name: name, file_size: size, mime_type: mime,
+        storage_path: path, upload_status: 'upload_pending', integrity_label: 'Pending verification',
+      },
+    })
+    if (!rows?.[0]) return reply(res, 503, { error: 'Evidence record could not be created.' })
+
+    const signed = await fetch(`${auth.url}/storage/v1/object/upload/sign/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'POST',
+      headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(8000),
+    })
+    const signedData = await signed.json().catch(() => null)
+    if (!signed.ok || !signedData?.token) {
+      await databaseRequest(auth, 'evidence_records', {
+        method: 'PATCH', query: `id=eq.${evidenceId}`,
+        body: { upload_status: 'rejected', integrity_label: 'Upload authorization failed' },
+      }).catch(() => {})
+      return reply(res, 503, { error: 'Secure upload authorization could not be created.' })
+    }
+    return reply(res, 201, {
+      evidence: rows[0],
+      upload: { bucket: BUCKET, path, token: signedData.token, expires_in: 7200 },
+      upload_instructions: 'Upload the file to the returned signed path using the Supabase Storage uploadToSignedUrl method, then call /api/evidence/finalize with this evidence id.',
+    })
+  } catch (error) {
+    return reply(res, error.status || 503, safeError(error))
+  }
+}

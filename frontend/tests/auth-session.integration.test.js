@@ -11,7 +11,7 @@ const USER_ID = '11111111-1111-4111-8111-111111111111'
 const csrf = 'b'.repeat(64)
 const aal2Token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
 function response() {
-  return { statusCode: 200, headers: {}, setHeader(k,v){this.headers[k]=v},
+  return { statusCode: 200, headers: {}, setHeader(k,v){this.headers[k]=v}, getHeader(k){return this.headers[k]},
     status(code){this.statusCode=code;return this}, json(body){this.body=body;return this} }
 }
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status })

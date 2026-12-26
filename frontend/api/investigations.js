@@ -1,6 +1,16 @@
 import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const categories = new Set(['Digital forensics','Cybersecurity','Fraud','Incident response','Other'])
+const statuses = new Set(['Active','On hold','Closed','Archived'])
+function validateCase(input) {
+  if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) return 'Title is required and must be 120 characters or fewer.'
+  if (input.description != null && typeof input.description !== 'string') return 'Description must be text.'
+  if (String(input.description || '').length > 1000) return 'Description must be 1,000 characters or fewer.'
+  if (input.category != null && !categories.has(input.category)) return 'Invalid investigation category.'
+  if (input.status != null && !statuses.has(input.status)) return 'Invalid investigation status.'
+  return null
+}
 
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) return methodNotAllowed(res, ['GET', 'POST', 'PATCH', 'DELETE'])
@@ -22,9 +32,8 @@ export default async function handler(req, res) {
         await databaseRequest(auth, 'investigations', { method: 'DELETE', query: `id=eq.${encodeURIComponent(input.id)}`, prefer: 'return=minimal' })
         return reply(res, 200, { success: true })
       }
-      if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) return reply(res, 400, { error: 'Title is required and must be 120 characters or fewer.' })
-      const description = typeof input.description === 'string' ? input.description : ''
-      if (description.length > 1000) return reply(res, 400, { error: 'Description must be 1,000 characters or fewer.' })
+      const validationError = validateCase(input); if (validationError) return reply(res, 400, { error: validationError })
+      const description = input.description || ''
       const rows = await databaseRequest(auth, 'investigations', {
         method: 'PATCH',
         query: `id=eq.${encodeURIComponent(input.id)}`,
@@ -33,9 +42,8 @@ export default async function handler(req, res) {
       return reply(res, 200, { investigation: rows?.[0] || null })
     }
 
-    if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) return reply(res, 400, { error: 'Title is required and must be 120 characters or fewer.' })
-    const description = typeof input.description === 'string' ? input.description : ''
-    if (description.length > 1000) return reply(res, 400, { error: 'Description must be 1,000 characters or fewer.' })
+    const validationError = validateCase(input); if (validationError) return reply(res, 400, { error: validationError })
+    const description = input.description || ''
     const rows = await databaseRequest(auth, 'investigations', {
       method: 'POST',
       body: { owner_id: auth.user.id, title: input.title.trim(), category: input.category || 'Digital forensics', status: input.status || 'Active', description: description.trim() },

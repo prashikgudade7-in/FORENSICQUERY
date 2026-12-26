@@ -119,6 +119,9 @@ All API endpoints are dispatched through one Vercel catch-all function (`fronten
 
 ## API overview
 
+Evidence endpoints include verified upload/finalize/download, native document processing, optional OCR, SHA-256 re-verification, and per-owner custody-chain verification. OCR is disabled until `OCR_SPACE_API_KEY` is configured and requires explicit user consent before a file is sent to OCR.space.
+
+
 - `/api/auth/*` — sign-in, sign-up, session, sign-out and MFA.
 - `/api/investigations` — owner-scoped investigation CRUD.
 - `/api/evidence` — evidence metadata and archive operations.

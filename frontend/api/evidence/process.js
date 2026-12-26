@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     const id = req.body?.id
     if (!idPattern.test(id || '')) return reply(res, 400, { error: 'A valid evidence id is required.' })
     const rows = await databaseRequest(auth, 'evidence_records', {
-      query: `select=id,owner_id,file_name,mime_type,storage_path,upload_status,processing_status& id=eq.${id}&archived_at=is.null&limit=1`.replace('& ', '&'),
+      query: `select=id,owner_id,file_name,mime_type,storage_path,upload_status,processing_status&id=eq.${id}&archived_at=is.null&limit=1`,
     })
     const evidence = rows?.[0]
     if (!evidence || evidence.owner_id !== auth.user.id) return reply(res, 404, { error: 'Evidence record was not found.' })

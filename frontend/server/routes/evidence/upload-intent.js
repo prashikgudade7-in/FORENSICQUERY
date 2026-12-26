@@ -60,6 +60,17 @@ export default async function handler(req, res) {
       },
     })
     if (!rows?.[0]) return reply(res, 503, { error: 'Evidence record could not be created.' })
+    let auditRecorded = true
+    try {
+      await databaseRequest(auth, 'evidence_events', {
+        method: 'POST',
+        body: {
+          owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: evidenceId,
+          event_type: 'registered',
+          details: { note: 'Verified upload intent registered.', file_name: name, declared_size: size, declared_mime_type: mimeByExtension[extension] },
+        },
+      })
+    } catch { auditRecorded = false }
 
     const signed = await fetch(`${auth.url}/storage/v1/object/upload/sign/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, {
       method: 'POST',

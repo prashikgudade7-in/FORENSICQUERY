@@ -18,6 +18,7 @@ function originAllowed(req) {
   return Boolean(origin && host && origin === `${proto}://${host}`)
 }
 function cleanName(value) {
+  try { value = decodeURIComponent(String(value || '')) } catch { return null }
   if (typeof value !== 'string' || !value || value.length > 180 || value === '.' || value === '..' ||
       /[\\/\\\\\x00-\x1f\x7f]/.test(value)) return null
   return value.normalize('NFKC').replace(/[^a-zA-Z0-9._ -]/g, '_')

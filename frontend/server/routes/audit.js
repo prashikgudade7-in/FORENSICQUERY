@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     try {
       evidenceEvents = await databaseRequest(auth, 'evidence_events', { query: chainFilters.join('&') })
     } catch (error) {
-      if (!/chain_sequence|previous_event_hash|event_hash|schema cache|does not exist/i.test(String(error.message))) throw error
+      if (!['PGRST204', '42703'].includes(error.code) && !/chain_sequence|previous_event_hash|event_hash|schema cache|does not exist/i.test(String(error.message))) throw error
       evidenceEvents = await databaseRequest(auth, 'evidence_events', { query: filters.join('&') })
     }
     const investigationEvents = evidenceId ? [] : await databaseRequest(auth, 'investigation_events', {

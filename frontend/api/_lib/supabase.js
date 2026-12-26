@@ -57,7 +57,8 @@ export async function authenticate(req) {
 }
 
 export async function enforceActionRateLimit(req, auth, action, res) {
-  const allowed = await rateLimit(req, action, auth.user.id)
+  let allowed
+  try { allowed = await rateLimit(req, action, auth.user.id) } catch { allowed = null }
   if (allowed === null) return reply(res, 503, { error: 'Security rate-limit service is unavailable.' })
   if (!allowed) return reply(res, 429, { error: 'This action is temporarily rate-limited. Please wait and retry.' })
   return null

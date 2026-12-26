@@ -98,7 +98,8 @@ function App({ user, onSignOut }) {
         const intent = await createEvidenceUpload(data)
         const uploaded = await fetch(intent.upload.url, { method: 'PUT', headers: { 'Content-Type': data.uploadFile.type }, body: data.uploadFile, credentials: 'omit' })
         if (!uploaded.ok) throw new Error('Storage upload failed. The pending evidence record can be retried or archived.')
-        item = await finalizeEvidenceUpload(intent.evidence.id)\n        pendingUploadId = null
+        item = await finalizeEvidenceUpload(intent.evidence.id)
+        pendingUploadId = null
       } else {
         item = await saveEvidence(data, editing && editing.id)
       }

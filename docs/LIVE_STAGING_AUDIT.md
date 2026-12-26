@@ -14,7 +14,7 @@ The project reports two applied migrations:
 - `20261226122249` — `forensicquery_production_foundation`
 - `20261226131623` — `persist_evidence_text_extracts`
 
-The repository now contains the later root-level migration files, but the exact `20261226122249` baseline file is still missing. The local and remote migration histories therefore remain unreconciled. Do not blindly run a migration push or assume repository migration state is synchronized.
+The repository now contains the later root-level migration files, but the exact `20261226122249` baseline file is still missing. The remote `supabase_migrations.schema_migrations` table retains the applied migration's SQL statements, so the baseline can be restored from remote migration history using the Supabase CLI. The local pending migrations `20261226000300`–`20261226000900` are timestamped before that remote baseline even though they depend on its tables; they must be re-sequenced after the applied baseline before any push. Do not blindly run a migration push or assume repository migration state is synchronized.
 
 ### Current schema gaps
 
@@ -81,6 +81,8 @@ No environment variable values were read or recorded.
 The connected project migration history currently contains only:
 - `20261226122249 forensicquery_production_foundation`
 - `20261226131623 persist_evidence_text_extracts`
+
+The remote migration-history table exposes the stored SQL statements for the baseline migration. This makes exact recovery possible without guessing the original schema.
 
 Catalog checks confirmed:
 - `evidence_records.storage_path` and `evidence_records.extracted_text` exist.

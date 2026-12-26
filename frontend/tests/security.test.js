@@ -180,8 +180,8 @@ test('Vercel preview requests are restricted to the exact deployment origin', ()
 })
 
 test('anonymous sign-in and sign-up do not call the public rate-limit RPC', async () => {
-  const signin = await (await import('node:fs/promises')).readFile(new URL('../api/auth/signin.js', import.meta.url), 'utf8')
-  const signup = await (await import('node:fs/promises')).readFile(new URL('../api/auth/signup.js', import.meta.url), 'utf8')
+  const signin = await (await import('node:fs/promises')).readFile(new URL('../server/routes/auth/signin.js', import.meta.url), 'utf8')
+  const signup = await (await import('node:fs/promises')).readFile(new URL('../server/routes/auth/signup.js', import.meta.url), 'utf8')
   assert.doesNotMatch(signin, /rateLimit\(/)
   assert.doesNotMatch(signup, /rateLimit\(/)
 })

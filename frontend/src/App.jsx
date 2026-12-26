@@ -98,14 +98,14 @@ function App({ user, onSignOut }) {
         const intent = await createEvidenceUpload(data)
         const uploaded = await fetch(intent.upload.url, { method: 'PUT', headers: { 'Content-Type': data.uploadFile.type }, body: data.uploadFile, credentials: 'omit' })
         if (!uploaded.ok) throw new Error('Storage upload failed. The pending evidence record can be retried or archived.')
-        item = await finalizeEvidenceUpload(intent.evidence.id)
+        item = await finalizeEvidenceUpload(intent.evidence.id)\n        pendingUploadId = null
       } else {
         item = await saveEvidence(data, editing && editing.id)
       }
       setStore(s => ({ ...s, evidence: editing ? s.evidence.map(e => e.id === editing.id ? item : e) : [item, ...s.evidence] }))
       log(editing ? 'Evidence metadata updated' : 'Evidence metadata registered', item.name)
       setModal(null); setEditing(null); setNotice(data.uploadFile ? 'File uploaded and verified by the server' : 'Evidence metadata saved without a file')
-    } catch (error) { setNotice('Evidence save failed: ' + error.message) }
+    } catch (error) {\n      if (pendingUploadId) await archiveEvidence(pendingUploadId).catch(() => {})\n      setNotice('Evidence save failed: ' + error.message)\n    }
   }
   const removeEvidence = async (item) => {
     if (!confirm('Archive evidence record "' + item.name + '"? Its audit history will be retained.')) return

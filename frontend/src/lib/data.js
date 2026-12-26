@@ -1,16 +1,25 @@
-import { getCsrfToken } from './auth.js'
+import { getCsrfToken, refreshSession } from './auth.js'
 
 async function request(path, method = 'GET', body) {
-  const headers = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers['X-CSRF-Token'] = await getCsrfToken()
-  const response = await fetch(path, {
-    method,
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  const send = async () => {
+    const headers = {}
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers['X-CSRF-Token'] = await getCsrfToken()
+    return fetch(path, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+  }
+  let response = await send()
+  if (response.status === 401) {
+    try {
+      const session = await refreshSession()
+      if (session?.user) response = await send()
+    } catch { /* Preserve the original API authentication error. */ }
+  }
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) { const error = new Error(payload.error || 'The FORENSICQUERY API request failed.'); error.status = response.status; throw error }
   return payload

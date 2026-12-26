@@ -15,7 +15,7 @@ React + Vite frontend with investigation management, evidence metadata records, 
 ## Run locally (Windows PowerShell)
 ```powershell
 cd "$HOME\Documents\FORENSICQUERY\frontend"
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
@@ -27,7 +27,7 @@ The Vite server binds to `127.0.0.1:5173` and does not expose itself to the loca
 - The system must clearly abstain when available evidence is insufficient.
 - AI-generated observations are leads for human review, not findings of guilt.
 - Uploaded files are data only and must never be executed.
-- The current evidence hashing flow reads a selected file in the browser (25 MB maximum) and stores only its metadata and SHA-256 digest in localStorage; file bytes are not uploaded or retained.
+- The current evidence hashing flow reads a selected file in the browser (25 MB maximum) and stores its metadata and SHA-256 digest in PostgreSQL; file bytes are not uploaded or retained.
 - A calculated SHA-256 digest supports later comparison but does not, by itself, prove provenance, authenticity, or an unbroken chain of custody.
 - Keep API keys on the server; never put secrets in frontend code.
 
@@ -38,16 +38,32 @@ Dashboard · Investigations · Evidence Vault · AI Investigation · Analysis ·
 
 The Vercel serverless API lives in `frontend/api/`:
 - `GET /api/health` reports API availability and whether Supabase environment variables are configured.
-- `GET/POST /api/investigations` reads and creates authenticated investigations.
-- `GET/POST /api/evidence` reads and registers evidence metadata, including an optional SHA-256 digest.
-- API requests validate Supabase access tokens with Supabase Auth and use the caller's token for PostgREST requests. Row Level Security remains the database authorization boundary.
+- `GET/POST/PATCH/DELETE /api/investigations` reads, creates, updates and deletes owner-scoped investigations.
+- `GET/POST/PATCH/DELETE /api/evidence` reads, registers, updates and archives evidence metadata.
+- `/api/auth` proxies Supabase Auth and stores sessions in Secure, HttpOnly, SameSite cookies. Browser JavaScript never receives access or refresh tokens.
+- Mutating and read API calls require same-origin validation plus a custom CSRF header. Database RLS remains the authorization boundary.
+- Authenticated data endpoints use database-backed per-user rate limits.
 
 ### Backend environment variables
 
 Configure these in the Vercel project settings (server-side environment only):
 - `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
+- `SUPABASE_PUBLISHABLE_KEY`
 
-Never add a service-role key to frontend or public environment variables. The API is not fully connected until a dedicated FORENSICQUERY Supabase project is provisioned, the migration in `frontend/supabase/migrations/` is applied, and a frontend authentication flow supplies valid Supabase access tokens.
+Never add a service-role key to frontend or public environment variables. The dedicated FORENSICQUERY Supabase project is provisioned. The production foundation, evidence ownership hardening, and database-backed rate-limit migrations are applied. Investigation and evidence metadata CRUD uses the database; private file-byte upload and signed download are not implemented.
 
-The database schema uses owner-scoped RLS policies. Evidence audit events have no update/delete policies, but this is not a tamper-proof legal chain of custody: project administrators can still alter database records. File bytes are not yet uploaded to object storage.
+The database schema uses owner-scoped RLS policies, a private evidence bucket, and append-only evidence audit events. Evidence records are archived rather than hard-deleted. This is not a tamper-proof legal chain of custody: project administrators can still alter database records. The current frontend does not yet upload file bytes to object storage.
+
+
+## Authentication setup
+
+The frontend uses a same-origin Supabase Auth proxy with email/password sign-in, account creation, session restoration, refresh, and sign-out. Access and refresh tokens are held only in Secure, HttpOnly cookies.
+
+1. Create a dedicated Supabase project for FORENSICQUERY. Do not reuse a database belonging to another application.
+2. Apply the SQL migration in `frontend/supabase/migrations/` to that project.
+3. Set the Vercel server-side variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the dedicated project's URL and publishable key. The browser does not need Supabase environment variables.
+5. In Supabase Auth URL configuration, allow the local Vite URL and the production FORENSICQUERY domain. Configure email confirmation according to the intended launch policy.
+
+Browser JavaScript cannot read the session cookies. The server validates the session with Supabase Auth and forwards the user's JWT to PostgREST so RLS policies enforce row ownership. Never expose a service-role/secret key, and keep RLS enabled on all exposed tables.
+
+Until the project variables are configured for the deployment, the sign-in screen intentionally remains in setup mode and the workspace is not accessible. Existing browser-local demo data is not automatically migrated into the new database.

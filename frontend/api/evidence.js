@@ -62,6 +62,7 @@ export default async function handler(req, res) {
         body: { archived_at: new Date().toISOString(), updated_at: new Date().toISOString() },
       })
       const archived = rows?.[0]
+      if (!archived) return reply(res, 404, { error: 'Evidence record was not found or is already archived.' })
       let storageDeleted = true
       if (archived?.storage_path) {
         const storageResponse = await fetch(`${auth.url}/storage/v1/object/forensic-evidence`, {

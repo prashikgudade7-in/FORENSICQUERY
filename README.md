@@ -38,10 +38,17 @@ Evidence-led investigation workspace for organising fictional or authorised case
 ```powershell
 cd "$HOME\Downloads\FORENSICQUERY-starter\FORENSICQUERY\frontend"
 npm.cmd ci
-npm.cmd run dev
+npx.cmd vercel login
+npx.cmd vercel link
 ```
 
-Vite binds to `127.0.0.1:5173`.
+Set `APP_ORIGIN=http://localhost:3000` in the uncommitted `.env.local`, then run the full frontend + serverless API stack:
+
+```powershell
+npm.cmd run dev:full
+```
+
+This uses Vercel's local runtime so `/api/*` routes are available. `npm.cmd run dev` starts only the Vite frontend and is useful for UI-only work; API-backed workspace features require `dev:full`.
 
 Run the frontend and API unit tests:
 

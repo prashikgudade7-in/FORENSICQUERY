@@ -133,3 +133,22 @@ test('report generation audit migration permits report_generated events', async 
   assert.match(sql, /'report_generated'/)
   assert.match(sql, /investigation_events_event_type_check/)
 })
+
+test('rate-limit RPC is authenticated and binds keys to auth.uid', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000900_user_scoped_rate_limits.sql', import.meta.url), 'utf8')
+  assert.match(sql, /drop function if exists public\.consume_auth_rate_limit/)
+  assert.match(sql, /v_user_id uuid := auth\.uid\(\)/)
+  assert.match(sql, /create or replace function public\.consume_user_rate_limit/)
+  assert.match(sql, /revoke all on function public\.consume_user_rate_limit\(text\) from anon/i)
+  assert.match(sql, /grant execute on function public\.consume_user_rate_limit\(text\) to authenticated/i)
+  assert.match(sql, /'upload'.*v_limit := 10/s)
+  assert.match(sql, /'ai'.*v_limit := 5/s)
+})
+
+test('authenticated rate-limit requests send the user JWT and action only', async () => {
+  const security = await readFile(new URL('../api/_lib/security.js', import.meta.url), 'utf8')
+  assert.match(security, /consume_user_rate_limit/)
+  assert.match(security, /Authorization:/)
+  assert.match(security, /JSON\.stringify\(\{ p_action: action \}\)/)
+  assert.doesNotMatch(security, /consume_auth_rate_limit/)
+})

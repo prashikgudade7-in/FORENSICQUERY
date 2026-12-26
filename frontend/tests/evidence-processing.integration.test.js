@@ -120,3 +120,36 @@ test('marks unsupported formats without attempting to read object bytes', async 
     globalThis.fetch = oldFetch
   }
 })
+
+
+test('rejects a duplicate processing claim before retrieving the object', async () => {
+  const oldFetch = globalThis.fetch
+  let storageRequested = false
+  let claimQuery = ''
+  const record = {
+    id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'access.log',
+    mime_type: 'text/plain', storage_path: `${USER_ID}/unlinked/${EVIDENCE_ID}/access.log`,
+    upload_status: 'verified', processing_status: 'not_processed',
+    name: 'Access log', sha256: 'c'.repeat(64),
+  }
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return jsonResponse({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return jsonResponse(true)
+    if (String(url).includes('/rest/v1/evidence_records?') && options.method === 'GET') return jsonResponse([record])
+    if (String(url).includes('/rest/v1/evidence_records?') && options.method === 'PATCH') {
+      claimQuery = String(url)
+      return jsonResponse([])
+    }
+    if (String(url).includes('/storage/')) storageRequested = true
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = makeResponse()
+    await handler(makeRequest(), res)
+    assert.equal(res.statusCode, 409)
+    assert.match(claimQuery, /processing_status=neq\.processing/)
+    assert.equal(storageRequested, false)
+  } finally {
+    globalThis.fetch = oldFetch
+  }
+})

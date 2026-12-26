@@ -119,3 +119,37 @@ $$;
 
 REVOKE ALL ON FUNCTION public.verify_evidence_event_chain() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.verify_evidence_event_chain() TO authenticated;
+
+-- Require a verified second factor for every authenticated write path.
+-- Existing owner policies remain permissive; these restrictive policies add an AAL2 condition.
+DROP POLICY IF EXISTS investigations_insert_require_aal2 ON public.investigations;
+CREATE POLICY investigations_insert_require_aal2 ON public.investigations
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK ((auth.jwt() ->> 'aal') = 'aal2');
+
+DROP POLICY IF EXISTS investigations_update_require_aal2 ON public.investigations;
+CREATE POLICY investigations_update_require_aal2 ON public.investigations
+  AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING ((auth.jwt() ->> 'aal') = 'aal2')
+  WITH CHECK ((auth.jwt() ->> 'aal') = 'aal2');
+
+DROP POLICY IF EXISTS investigations_delete_require_aal2 ON public.investigations;
+CREATE POLICY investigations_delete_require_aal2 ON public.investigations
+  AS RESTRICTIVE FOR DELETE TO authenticated
+  USING ((auth.jwt() ->> 'aal') = 'aal2');
+
+DROP POLICY IF EXISTS evidence_insert_require_aal2 ON public.evidence_records;
+CREATE POLICY evidence_insert_require_aal2 ON public.evidence_records
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK ((auth.jwt() ->> 'aal') = 'aal2');
+
+DROP POLICY IF EXISTS evidence_update_require_aal2 ON public.evidence_records;
+CREATE POLICY evidence_update_require_aal2 ON public.evidence_records
+  AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING ((auth.jwt() ->> 'aal') = 'aal2')
+  WITH CHECK ((auth.jwt() ->> 'aal') = 'aal2');
+
+DROP POLICY IF EXISTS evidence_events_insert_require_aal2 ON public.evidence_events;
+CREATE POLICY evidence_events_insert_require_aal2 ON public.evidence_events
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK ((auth.jwt() ->> 'aal') = 'aal2');

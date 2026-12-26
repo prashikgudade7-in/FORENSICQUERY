@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { loadWorkspace, loadAuditEvents, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, uploadEvidenceFile, getEvidenceDownload, runEvidenceOcr, verifyEvidenceIntegrity, getMfaStatus, mfaAction, removeMfaFactor } from './lib/data.js'
+import { loadWorkspace, loadAuditEvents, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, uploadEvidenceFile, getEvidenceDownload, runEvidenceOcr, verifyEvidenceIntegrity, getMfaStatus, mfaAction, removeMfaFactor, verifyEvidenceChain } from './lib/data.js'
 import { buildEvidenceTimeline, findPotentialConflicts } from './lib/evidence-analysis.js'
 import { buildEvidenceGraph } from './lib/evidence-graph.js'
 import {
@@ -145,7 +145,7 @@ function App({ user, onSignOut }) {
     try { await mfaAction('verify', { factorId: mfaSetup.id, challengeId: mfaChallenge, code: mfaCode }); setMfaSetup(null); setMfaChallenge(''); setMfaCode(''); setMfaState(await getMfaStatus()); setNotice('Authenticator MFA enabled.') }
     catch (error) { setNotice('MFA verification failed: ' + error.message) }
   }
-  const disableMfaFactor = async (factorId) => {
+  const verifyCustodyChain = async () => {\n    try { setChainStatus('checking'); const result = await verifyEvidenceChain(); setChainStatus(result.verified ? 'verified' : 'mismatch'); setNotice(result.verified ? 'Custody event hash chain verified.' : 'Custody event hash chain verification failed. Review the event history.') }\n    catch (error) { setChainStatus('unavailable'); setNotice('Custody chain check unavailable: ' + error.message) }\n  }\n  const disableMfaFactor = async (factorId) => {
     if (!confirm('Remove this authenticator factor from the account?')) return
     try { await removeMfaFactor(factorId); setMfaState(await getMfaStatus()); setNotice('Authenticator factor removed.') }
     catch (error) { setNotice('Could not remove MFA factor: ' + error.message) }
@@ -259,13 +259,17 @@ function EvidenceAuditTrail({ events, evidence }) {
   const evidenceNames = new Map(evidence.map(item => [item.id, item.name]))
   const labels = {
     registered: 'Evidence record registered',
+    ocr_completed: 'OCR transcription completed',
+    ocr_no_text: 'OCR returned no readable text',
+    integrity_check_passed: 'File integrity check passed',
+    integrity_check_failed: 'File integrity mismatch',
     metadata_updated: 'Evidence metadata updated',
     file_uploaded: 'Evidence file uploaded',
     archived: 'Evidence record archived',
   }
   return <section className="panel analysis-panel audit-panel">
     <PanelHeading kicker="RECORD HISTORY" title="Evidence audit trail"/>
-    <p className="analysis-help">Latest account-scoped evidence events, ordered by database timestamp. This is an activity history, not a tamper-proof external audit system.</p>
+    <p className="analysis-help">Latest account-scoped evidence events, ordered by database timestamp. New events are linked by SHA-256 hashes and protected against application-level updates/deletes. This is not an external trusted timestamp or forensic certification.</p><div className="custody-chain-toolbar"><button className="secondary-btn" onClick={verifyCustodyChain} disabled={chainStatus === 'checking'}>{chainStatus === 'checking' ? 'Verifying chain…' : 'Verify custody hash chain'}</button><span className={'custody-chain-status ' + (chainStatus || '')}>{chainStatus === 'verified' ? 'Chain verified' : chainStatus === 'mismatch' ? 'Chain mismatch' : chainStatus === 'unavailable' ? 'Migration required / unavailable' : 'Verification not run'}</span></div>
     {events.length ? <div className="audit-list">{events.slice(0,100).map(event => {
       const detail = event.details || {}
       const title = labels[event.type] || 'Evidence event'
@@ -275,7 +279,7 @@ function EvidenceAuditTrail({ events, evidence }) {
         : typeof detail.note === 'string' ? detail.note : event.type === 'metadata_updated' ? 'Record fields were changed.' : ''
       return <article className="audit-row" key={event.id}>
         <span className="audit-marker"><Activity size={14}/></span>
-        <div className="audit-copy"><strong>{title}</strong><span>{name}{event.evidenceId ? ` · ${event.evidenceId}` : ''}</span>{description && <small>{description}</small>}</div>
+        <div className="audit-copy"><strong>{title}</strong><span>{name}{event.evidenceId ? ` · ${event.evidenceId}` : ''}</span>{description && <small>{description}</small>}{event.chainSequence != null && <small>Chain #{event.chainSequence} · SHA-256 {event.eventHash ? event.eventHash.slice(0,24) + '…' : 'pending'}</small>}</div>
         <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
       </article>
     })}</div> : <Empty text="No evidence activity has been recorded yet. Register an evidence record to begin its history."/>}

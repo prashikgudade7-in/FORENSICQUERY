@@ -1,7 +1,8 @@
 import { formatOcrResults } from './_lib/ocr.js'
 import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
-const MAX_BYTES = 25 * 1024 * 1024
+// OCR.space free API limit; larger files remain stored and previewable but are not sent for OCR.
+const MAX_BYTES = 1 * 1024 * 1024
 const MAX_TEXT = 200000
 const BUCKET = 'forensic-evidence'
 const SUPPORTED = new Set(['application/pdf','image/jpeg','image/png','image/webp'])

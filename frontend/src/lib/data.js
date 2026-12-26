@@ -74,3 +74,14 @@ export async function finalizeEvidenceUpload(id) {
 export async function getEvidenceDownload(id) {
   return request('/api/evidence/download', 'POST', { id })
 }
+
+export async function processEvidence(id) {
+  return request('/api/evidence/process', 'POST', { id })
+}
+export async function searchEvidence(query) {
+  const params = new URLSearchParams({ q: query })
+  return request('/api/evidence/search?' + params.toString())
+}
+export async function askEvidence(question) {
+  return request('/api/ask', 'POST', { question })
+}

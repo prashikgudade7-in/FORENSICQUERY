@@ -37,3 +37,34 @@ export async function saveEvidence(data,id){
   return mapEvidence(result.evidence)
 }
 export async function archiveEvidence(id){return request('/api/evidence','DELETE',{id})}
+
+const MIME_BY_EXTENSION = {
+  pdf:'application/pdf',txt:'text/plain',log:'text/plain',csv:'text/csv',json:'application/json',
+  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',wav:'audio/wav',mp3:'audio/mpeg',
+  mp4:'video/mp4',zip:'application/zip',
+  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+}
+export async function uploadEvidenceFile(id,file){
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  const mime = MIME_BY_EXTENSION[extension]
+  if(!mime) throw new Error('Unsupported file extension.')
+  const send = () => fetch('/api/evidence-file',{
+    method:'POST',credentials:'same-origin',
+    headers:{...csrf,'X-FQ-Evidence-Id':id,'X-FQ-File-Name':encodeURIComponent(file.name),'Content-Type':mime},
+    body:file,
+  })
+  let response = await send()
+  if(response.status===401){
+    refreshing=refreshing||restoreSession().finally(()=>{refreshing=null})
+    await refreshing
+    response=await send()
+  }
+  const payload=await response.json().catch(()=>({}))
+  if(!response.ok) throw new Error(payload.error||'Evidence file upload failed.')
+  return payload.file
+}
+export async function getEvidenceDownload(id){
+  const result=await request('/api/evidence-download','POST',{id})
+  return result
+}

@@ -4,7 +4,7 @@ import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, Clock3, FileSearch, FileText,
   Fingerprint, FolderOpen, LayoutDashboard, LockKeyhole, Menu, Moon, MoreHorizontal,
   Plus, Search, Settings, ShieldCheck, Sun, Trash2, UploadCloud, Users, X, Download,
-  MessageSquare, Filter, Eye, Pencil, Send, Sparkles
+  MessageSquare, Filter, Eye, Pencil, Send, Sparkles, LogOut
 } from 'lucide-react'
 
 const NAV = [
@@ -52,7 +52,7 @@ function formatBytes(bytes = 0) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
-function App() {
+function App({ user, onSignOut }) {
   const [store, setStore] = useState(loadStore)
   const [theme, setTheme] = useState(() => localStorage.getItem('forensicquery-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   const [active, setActive] = useState('Overview')
@@ -112,7 +112,7 @@ function App() {
       <div className="sidebar-bottom"><div className="secure-card"><div className="secure-icon"><LockKeyhole size={16}/></div><div><strong>Local demo workspace</strong><span>Data stays in this browser</span></div><span className="secure-dot"/></div><div className="profile-row"><div className="avatar">PG</div><div className="profile-copy"><strong>Investigator</strong><span>Demo account</span></div><MoreHorizontal size={18} className="muted-icon"/></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span><strong>{active}</strong></div></div><div className="topbar-actions"><div className="environment-pill"><span/> {backendHealth.online ? (backendHealth.databaseConfigured ? "API + DB READY" : "API ONLINE · DB SETUP") : (backendHealth.checked ? "LOCAL DEMO" : "CHECKING API")}</div><button className="icon-btn theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button><button className="icon-btn" onClick={() => setActive('Settings')} aria-label="Settings"><Bell size={18}/></button><div className="top-avatar">PG</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span><strong>{active}</strong></div></div><div className="topbar-actions"><div className="environment-pill"><span/> {backendHealth.online ? (backendHealth.databaseConfigured ? "API + DB READY" : "API ONLINE · DB SETUP") : (backendHealth.checked ? "LOCAL DEMO" : "CHECKING API")}</div><button className="icon-btn theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button><button className="icon-btn" onClick={() => setActive('Settings')} aria-label="Settings"><Bell size={18}/></button><div className="top-avatar" title={user?.email || "Signed in"}>{(user?.email || "FQ").slice(0,2).toUpperCase()}</div><button className="icon-btn" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={17}/></button></div></header>
       <div className="page-content">
         <section className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/>{active === 'Overview' ? 'INVESTIGATION OVERVIEW' : 'WORKSPACE MODULE'}</div><h1>{active === 'Overview' ? 'Good morning, Investigator.' : heading}</h1><p className="welcome-sub">{active === 'Overview' ? 'A clear view of your active cases, evidence, and recent intelligence.' : 'Organise fictional case materials and document evidence-led observations.'}</p></div>{['Overview','Investigations'].includes(active) && <button className="primary-btn" onClick={() => { setEditing(null); setModal('case') }}><Plus size={17}/> New investigation</button>}{active === 'Evidence vault' && <button className="primary-btn" onClick={() => { setEditing(null); setModal('evidence') }}><Plus size={17}/> Add evidence</button>}</section>
         {active === 'Overview' && <>

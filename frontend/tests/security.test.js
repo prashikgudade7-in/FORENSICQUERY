@@ -138,3 +138,26 @@ test('optional AI requests have a stricter per-user rate limit', async () => {
     delete process.env.SUPABASE_PUBLISHABLE_KEY
   }
 })
+
+test('expensive evidence operations have bounded per-user action limits', async () => {
+  const oldFetch = globalThis.fetch
+  process.env.SUPABASE_URL = 'https://project.example.test'
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
+  const calls = []
+  globalThis.fetch = async (_url, options) => {
+    calls.push(JSON.parse(options.body))
+    return { ok: true, json: async () => true }
+  }
+  try {
+    for (const action of ['process', 'download', 'search', 'report']) {
+      assert.equal(await rateLimit({ headers: {} }, action, 'user-id'), true)
+    }
+    assert.deepEqual(calls.map(call => [call.p_limit, call.p_window_seconds]), [
+      [20, 3600], [30, 3600], [60, 60], [5, 60],
+    ])
+  } finally {
+    globalThis.fetch = oldFetch
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_PUBLISHABLE_KEY
+  }
+})

@@ -23,7 +23,7 @@ Configure these Vercel environment variables for **Production**, **Preview**, an
 | --- | --- | --- |
 | `SUPABASE_URL` | Yes | HTTPS project URL |
 | `SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase publishable key (or legacy anon key supported by API) |
-| `APP_ORIGIN` | Yes | Exact deployed origin, e.g. `https://your-domain.example`; no trailing slash |
+| `APP_ORIGIN` | Yes for Production/local | Exact deployed origin, e.g. `https://your-domain.example`; no trailing slash. Preview deployments may use Vercel's trusted `VERCEL_URL` fallback when `APP_ORIGIN` is not set. |
 | `AI_GATEWAY_ENABLED` | No | Keep `false` until AI privacy, budget and provider settings are approved |
 | `AI_GATEWAY_MODEL` | No | Provider/model identifier |
 | `AI_GATEWAY_API_KEY` | No | Server-side only; never expose to the browser |
@@ -87,6 +87,7 @@ Set the Vercel project Root Directory to `frontend`.
 - Build command: `npm run build`
 - Output directory: `dist`
 - Node.js: 26.x (matches `frontend/.nvmrc` and `package.json`)
+- Function region: `bom1` (Mumbai), configured in `frontend/vercel.json` to align with the Supabase project region
 - Ensure API routes under `frontend/api` are deployed as serverless functions.
 - Attach the production domain only after staging acceptance tests pass.
 - Keep deployment protection enabled for preview environments containing test data.
@@ -100,9 +101,10 @@ npm.cmd ci
 npm.cmd audit --audit-level=high
 npm.cmd test
 npm.cmd run build
+npm.cmd run release:check
 ```
 
-The GitHub Actions workflow performs dependency audit, serverless API syntax checks, API tests and production build. A green CI run validates code in GitHub's runner; it does not validate external Supabase or Vercel configuration.
+The GitHub Actions workflow performs dependency audit, serverless API syntax checks, API tests, production build and static release preflight. The preflight checks required routes/migrations, one Vercel catch-all function, security headers, no browser-exposed service-role credential, disabled source maps and release documentation. It deliberately reports live Supabase migration/configuration gaps as release gates rather than pretending to verify them. A green CI run validates code in GitHub's runner; it does not validate external Supabase or Vercel configuration.
 
 ## 7. Live staging acceptance tests
 
@@ -143,6 +145,7 @@ Use at least two separate test accounts (Account A and Account B).
 - Confirm upload, verification, processing, view, export, archive and investigation lifecycle events.
 - Verify audit queries are owner-scoped.
 - Confirm report exports contain source identifiers and limitations.
+- For JSON exports, verify `report_sha256` against the exported payload (excluding the `report_sha256` field); confirm the same digest appears in the report-generation audit event.
 - Do not represent the current audit log as tamper-proof or as a legally certified chain of custody.
 
 ## 8. Current product limitations that block a full forensic production claim

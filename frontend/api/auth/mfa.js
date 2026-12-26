@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     })
     if (!userResponse.ok) return reply(res, 401, { error: 'Your session is invalid or expired.' })
     const user = await userResponse.json()
-    const limited = await rateLimit(req, 'mfa', user.id)
+    const limited = await rateLimit(req, 'mfa', token)
     if (limited === null) return reply(res, 503, { error: 'MFA protection is temporarily unavailable.' })
     if (!limited) return reply(res, 429, { error: 'Too many MFA requests. Wait before trying again.' })
 

@@ -38,5 +38,10 @@ export async function generateGroundedAnswer({ question, sources, token, model, 
   const data = await response.json().catch(() => null)
   const answer = data?.choices?.[0]?.message?.content
   if (typeof answer !== 'string' || !answer.trim()) throw new Error('AI Gateway returned an empty answer.')
+  const allowedIds = new Set(evidence.map(source => source.evidence_id).filter(Boolean))
+  const citedIds = [...answer.matchAll(/\[([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\]/gi)].map(match => match[1].toLowerCase())
+  if (!citedIds.length || citedIds.some(id => !allowedIds.has(id))) {
+    throw new Error('AI Gateway returned missing or unsupported evidence citations.')
+  }
   return answer.trim().slice(0, 6000)
 }

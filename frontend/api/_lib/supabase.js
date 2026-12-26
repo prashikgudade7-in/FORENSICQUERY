@@ -30,7 +30,7 @@ export async function authenticate(req) {
   return { user, token, url, key, refreshToken: readCookie(req, '__Host-fq_refresh') }
 }
 export async function databaseRequest(auth, table, { method='GET', query='', body, prefer='return=representation' }={}) {
-  if (!new Set(['investigations','evidence_records','evidence_events']).has(table)) throw Object.assign(new Error('Unsupported data resource.'),{status:400})
+  if (!new Set(['investigations','evidence_records','evidence_events','rpc/register_evidence_with_event']).has(table)) throw Object.assign(new Error('Unsupported data resource.'),{status:400})
   const response = await timedFetch(`${auth.url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
     method, headers: { apikey:auth.key, Authorization:`Bearer ${auth.token}`, 'Content-Type':'application/json', Prefer:prefer },
     ...(body===undefined ? {} : {body:JSON.stringify(body)}),

@@ -75,3 +75,7 @@ export async function getEvidenceDownload(id){
 
 export async function runEvidenceOcr(id){return request('/api/evidence-ocr','POST',{id})}
 export async function verifyEvidenceIntegrity(id){return request('/api/evidence-verify','POST',{id})}
+
+export async function getMfaStatus(){return request('/api/mfa')}
+export async function mfaAction(action,payload={}){return request('/api/mfa','POST',{action,...payload})}
+export async function removeMfaFactor(factorId){return request('/api/mfa','DELETE',{action:'unenroll',factorId})}

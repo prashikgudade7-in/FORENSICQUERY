@@ -115,6 +115,8 @@ Do not point a public production domain at the app until live RLS/BOLA, storage 
 
 See [`docs/PRODUCTION_RELEASE_RUNBOOK.md`](docs/PRODUCTION_RELEASE_RUNBOOK.md) for the migration sequence, Supabase/Vercel configuration, live staging acceptance tests, rollback guidance and explicit release gates.
 
+All API endpoints are dispatched through one Vercel catch-all function (`frontend/api/[...path].js`) to stay within the Vercel Hobby serverless-function limit. Individual handlers live under `frontend/server/routes/`; shared runtime helpers are under `frontend/server/routes/_lib/`.
+
 ## API overview
 
 - `/api/auth/*` — sign-in, sign-up, session, sign-out and MFA.

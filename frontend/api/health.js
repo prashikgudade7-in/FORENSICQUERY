@@ -6,6 +6,7 @@ export default function handler(req, res) {
     service: 'FORENSICQUERY API',
     status: 'online',
     databaseConfigured: configReady(),
+    aiConfigured: Boolean(process.env.GEMINI_API_KEY),
     timestamp: new Date().toISOString(),
   })
 }

@@ -21,7 +21,7 @@ async function runOcr(buffer, mime, fileName) {
   if (!apiKey) throw Object.assign(new Error('OCR is not configured. Add OCR_SPACE_API_KEY to the server environment.'), { status: 503 })
   const form = new FormData()
   form.append('file', new Blob([buffer], { type: mime }), fileName)
-  form.append('language', 'eng')
+  form.append('language', 'auto')
   form.append('isOverlayRequired', 'false')
   form.append('detectOrientation', 'true')
   form.append('scale', 'true')

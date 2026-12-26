@@ -93,3 +93,7 @@ export async function loadTimeline() {
 export async function loadContradictions() {
   return request('/api/analysis/contradictions')
 }
+
+export async function recordReportGeneration(counts) {
+  return request('/api/reports/audit', 'POST', counts)
+}

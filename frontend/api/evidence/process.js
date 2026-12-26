@@ -51,13 +51,14 @@ export default async function handler(req, res) {
     if (extension === '.json') {
       try { JSON.parse(extracted) } catch { throw new Error('The JSON document is malformed.') }
     }
-    const normalized = extracted.replace(/\r\n?/g, '\n').slice(0, 500000)
+    const normalized = extracted.replace(/\r\n?/g, '\n').slice(0, 50000)
+    const wasTruncated = extracted.length > normalized.length
     const updated = await databaseRequest(auth, 'evidence_records', {
       method: 'PATCH', query: `id=eq.${id}&upload_status=eq.verified`,
       body: {
         extracted_text: normalized,
         processing_status: 'processed',
-        processing_error: null,
+        processing_error: wasTruncated ? 'Text extraction was capped at 50,000 characters for indexing.' : null,
         processed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
       body: {
         owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
         event_type: 'viewed',
-        details: { note: 'Verified text evidence was processed and indexed for search.', characters: normalized.length },
+        details: { note: 'Verified text evidence was processed and indexed for search.', characters: normalized.length, truncated: wasTruncated },
       },
     })
     return reply(res, 200, { success: true, processing_status: 'processed', characters: normalized.length })

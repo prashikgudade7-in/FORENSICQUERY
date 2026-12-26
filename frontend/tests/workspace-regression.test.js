@@ -152,3 +152,10 @@ test('authenticated rate-limit requests send the user JWT and action only', asyn
   assert.match(security, /JSON\.stringify\(\{ p_action: action \}\)/)
   assert.doesNotMatch(security, /consume_auth_rate_limit/)
 })
+
+test('upload and MFA throttles use authenticated session tokens', async () => {
+  const upload = await readFile(new URL('../api/evidence/upload-intent.js', import.meta.url), 'utf8')
+  const mfa = await readFile(new URL('../api/auth/mfa.js', import.meta.url), 'utf8')
+  assert.match(upload, /rateLimit\(req, 'upload', auth\.token\)/)
+  assert.match(mfa, /rateLimit\(req, 'mfa', token\)/)
+})

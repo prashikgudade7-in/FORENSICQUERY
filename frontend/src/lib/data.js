@@ -23,7 +23,7 @@ const mapInvestigation = row => ({
 const mapEvidence = row => ({
   id: row.id, caseId: row.investigation_id || '', name: row.name,
   type: row.evidence_type, source: row.source || '', description: row.description || '',
-  integrity: row.integrity_label || 'Unverified', uploadStatus: row.upload_status || 'metadata_only', createdAt: row.created_at, updatedAt: row.updated_at,
+  integrity: row.integrity_label || 'Unverified', uploadStatus: row.upload_status || 'metadata_only', processingStatus: row.processing_status || 'not_processed', createdAt: row.created_at, updatedAt: row.updated_at,
   file: row.file_name ? { name: row.file_name, size: row.file_size || 0, type: row.mime_type || '', sha256: row.sha256 || '', hashedAt: row.created_at } : null,
 })
 

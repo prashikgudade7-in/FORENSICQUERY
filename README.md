@@ -13,20 +13,20 @@ Evidence-led investigation workspace for organising fictional or authorised case
 - Server-side file signature and SHA-256 verification (maximum 6 MiB per file).
 - Append-only evidence and investigation audit events.
 - Authenticated, per-user atomic rate limits for API, MFA, uploads, processing, downloads, search, AI and reports; anonymous sign-in/sign-up rely on Supabase Auth's built-in rate limits.
-- Text extraction for UTF-8 TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV files.
-- PostgreSQL full-text search over evidence metadata and extracted text.
-- Source-backed Q&A using evidence excerpts and exact source identifiers; optional Vercel AI Gateway generation is disabled by default and falls back to retrieval.
+- Native extraction for UTF-8 TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV, plus best-effort PDF text and DOCX/XLSX extraction.
+- PostgreSQL full-text search over evidence metadata, native extraction and optional OCR text, with indexed-text line locators.
+- Source-backed Q&A with evidence IDs and validated indexed-text line citations; optional Vercel AI Gateway generation is disabled by default and falls back to retrieval.
 - Rule-based timestamp extraction and potential contradiction candidates.
-- Printable workspace reports and JSON export.
+- Printable workspace reports and JSON exports with a SHA-256 digest recorded in the audit log.
 
 ## Important limitations
 
-- PDF, ZIP, image, audio and video files can be uploaded and hash-verified when they pass the file checks, but their contents are not currently extracted or indexed. PDF parsing, OCR, audio/video transcription and archive inspection remain future work.
+- Scanned PDFs and JPEG/PNG/WebP images can use optional OCR.space processing after explicit user consent; it remains disabled until `OCR_SPACE_API_KEY` is configured. PDF text extraction is best-effort. ZIP, audio and video content is not currently indexed or transcribed.
 - File signature checks are not malware scanning and do not prove a file is safe.
 - Q&A always retrieves source excerpts. Optional generative answers require explicit server-side AI Gateway configuration; generated answers are checked for citations to retrieved evidence IDs but can still be wrong and do not establish findings.
 - Timeline and contradiction detection are deterministic heuristics. They can miss events and produce false positives. Every candidate requires human review against the original file.
-- The audit tables are append-only for normal authenticated application users, not tamper-proof against project/database administrators.
-- Live Supabase integration, two-account BOLA/RLS tests, storage lifecycle tests, backup/restore drills and production penetration testing remain outstanding.
+- Evidence events are append-only for normal authenticated application users and linked by a per-owner SHA-256 custody chain. This is tamper-evident, not tamper-proof against project/database administrators.
+- Live Supabase integration, two-account BOLA/RLS tests, storage lifecycle tests, backup/restore drills and production penetration testing remain outstanding. The connected project's remote migration baseline is not yet represented in the local migration folder; see `docs/LIVE_STAGING_AUDIT.md`.
 
 ## Requirements
 
@@ -57,6 +57,7 @@ Run the frontend and API unit tests:
 ```powershell
 npm.cmd test
 npm.cmd run build
+npm.cmd run release:check
 ```
 
 ## Server-side environment
@@ -71,7 +72,7 @@ Do not configure a service-role key in the browser or application runtime. Datab
 
 ## Database migrations
 
-Migration files are in `frontend/supabase/migrations/`. They include the core schema, authentication/security controls, evidence upload lifecycle, document search, and investigation audit history.
+Migration files are in the repository-root `supabase/migrations/` folder. They include security controls, evidence upload lifecycle, document search, investigation audit, user-scoped rate limits, atomic evidence registration, OCR fields and evidence custody-chain support.
 
 Before applying anything to a real project:
 1. Inspect the project's migration history.
@@ -98,12 +99,13 @@ The Vercel project must use `frontend/` as its Root Directory so that Vercel det
 
 Expected build settings:
 - Node.js: `26.x`
+- Function region: `bom1` (Mumbai)
 - Install: `npm ci`
 - Build: `npm run build`
 - Output: `dist`
 
 Before deploying a preview:
-1. Confirm the branch CI workflow passes on Node.js 26.
+1. Confirm the branch CI workflow, CodeQL and `npm run release:check` pass on Node.js 26.
 2. Confirm the dedicated Supabase project's migration history and apply only approved, unapplied migrations.
 3. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the exact `APP_ORIGIN` for the preview domain.
 4. Configure Supabase Auth redirect URLs and TOTP verification. Production uses the exact `APP_ORIGIN`; Vercel Preview deployments are restricted to their platform-provided `VERCEL_URL` origin.
@@ -125,11 +127,12 @@ Evidence endpoints include verified upload/finalize/download, native document pr
 - `/api/auth/*` — sign-in, sign-up, session, sign-out and MFA.
 - `/api/investigations` — owner-scoped investigation CRUD.
 - `/api/evidence` — evidence metadata and archive operations.
-- `/api/evidence/upload-intent`, `finalize`, `download`, `process`, `search` — private object lifecycle and document retrieval.
+- `/api/evidence/upload-intent`, `finalize`, `download`, `preview-text`, `process`, `ocr`, `verify`, `chain-verify`, `search` — private object lifecycle, extracted-text preview, OCR and integrity checks.
 - `/api/ask` — source-retrieval Q&A.
 - `/api/analysis/timeline` — timestamped source-line extraction.
 - `/api/analysis/contradictions` — potential opposite-status signals for review.
 - `/api/audit` — combined evidence and investigation audit history.
+- `/api/reports/audit` — report-generation audit events, including optional JSON report digests.
 - `/api/health` — API/configuration status only; it does not prove database readiness.
 
 ## Evidence principles

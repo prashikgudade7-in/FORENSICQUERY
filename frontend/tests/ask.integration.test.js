@@ -14,7 +14,7 @@ const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base
 const records = [{
   evidence_id: EVIDENCE_ID, evidence_name: 'Authentication log', file_name: 'auth.log',
   evidence_type: 'Log', sha256: 'a'.repeat(64),
-  snippet: 'login successful for alice', relevance: 0.82,
+  snippet: 'login successful for alice', relevance: 0.82, line_number: 12, extraction_method: 'native',
 }]
 function request() {
   const body = { question: 'What happened to Alice?' }
@@ -55,6 +55,8 @@ test('Q&A returns indexed excerpts and source identifiers when AI is disabled', 
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.mode, 'source-retrieval')
     assert.equal(res.body.sources[0].id, EVIDENCE_ID)
+    assert.equal(res.body.sources[0].lineNumber, 12)
+    assert.match(res.body.answer, new RegExp(EVIDENCE_ID + ':L12'))
     assert.match(res.body.answer, /indexed evidence record/)
   })
 })
@@ -63,7 +65,7 @@ test('optional AI answer must cite an ID in the retrieved source set', async () 
   process.env.AI_GATEWAY_ENABLED = 'true'
   process.env.AI_GATEWAY_MODEL = 'provider/model'
   process.env.AI_GATEWAY_API_KEY = 'gateway-test-token'
-  await withBackend(`The log records a successful login for Alice [${EVIDENCE_ID}].`, async () => {
+  await withBackend(`The log records a successful login for Alice [${EVIDENCE_ID}:L12].`, async () => {
     const res = response()
     await handler(request(), res)
     assert.equal(res.statusCode, 200)

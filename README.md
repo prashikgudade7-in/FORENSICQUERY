@@ -46,11 +46,11 @@ The Vercel serverless API lives in `frontend/api/`:
 
 Configure these in the Vercel project settings (server-side environment only):
 - `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
+- `SUPABASE_PUBLISHABLE_KEY`
 
-Never add a service-role key to frontend or public environment variables. The API is not fully connected until a dedicated FORENSICQUERY Supabase project is provisioned, the migration in `frontend/supabase/migrations/` is applied, and a frontend authentication flow supplies valid Supabase access tokens.
+Never add a service-role key to frontend or public environment variables. The dedicated FORENSICQUERY Supabase project is provisioned and the production foundation migration is applied. The workspace UI still uses browser-local demo records; database-backed CRUD and private file upload are the next integration step.
 
-The database schema uses owner-scoped RLS policies. Evidence audit events have no update/delete policies, but this is not a tamper-proof legal chain of custody: project administrators can still alter database records. File bytes are not yet uploaded to object storage.
+The database schema uses owner-scoped RLS policies, a private evidence bucket, and append-only evidence audit events. Evidence records are archived rather than hard-deleted. This is not a tamper-proof legal chain of custody: project administrators can still alter database records. The current frontend does not yet upload file bytes to object storage.
 
 
 ## Authentication setup
@@ -61,10 +61,10 @@ The frontend now includes a Supabase Auth gate with email/password sign-in, acco
 2. Apply the SQL migration in `frontend/supabase/migrations/` to that project.
 3. Copy `frontend/.env.example` to `frontend/.env.local` and set:
    - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY` (or the project's publishable key)
-4. Set the Vercel server-side variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the same project values.
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` (or the project's publishable key)
+4. Set the Vercel server-side variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the same project values.
 5. In Supabase Auth URL configuration, allow the local Vite URL and the production FORENSICQUERY domain. Configure email confirmation according to the intended launch policy.
 
 The browser stores the Supabase session using a dedicated localStorage key, following the browser-client session pattern. Protect the app against cross-site scripting, never expose a service-role/secret key, and keep RLS enabled on all exposed tables. The server API independently validates each bearer token before database access.
 
-Until a dedicated project is provisioned and its variables are configured, the sign-in screen intentionally remains in setup mode and the workspace is not accessible. Existing browser-local demo data is not automatically migrated into the new database.
+Until the project variables are configured for the deployment, the sign-in screen intentionally remains in setup mode and the workspace is not accessible. Existing browser-local demo data is not automatically migrated into the new database.

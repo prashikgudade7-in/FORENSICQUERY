@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       method: 'PATCH', query: `id=eq.${id}&upload_status=eq.upload_pending`,
       body: {
         file_size: verified.file_size, mime_type: verified.mime_type, sha256: verified.sha256,
-        upload_status: 'verified', integrity_label: 'SHA-256 verified',
+        upload_status: 'verified', integrity_label: 'Verified',
         file_verified_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       },
     })
@@ -76,6 +76,6 @@ async function removeObject(auth, path) {
 async function markRejected(auth, id, reason) {
   await databaseRequest(auth, 'evidence_records', {
     method: 'PATCH', query: `id=eq.${id}`,
-    body: { upload_status: 'rejected', integrity_label: 'Rejected', description: reason.slice(0, 2000) },
+    body: { upload_status: 'rejected', integrity_label: 'Unverified', description: reason.slice(0, 2000) },
   }).catch(() => {})
 }

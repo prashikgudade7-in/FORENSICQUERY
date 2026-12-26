@@ -27,6 +27,8 @@ export default async function handler(req, res) {
       return reply(res, 400, { error: 'Invalid file metadata. Supported files must be between 1 byte and 6 MiB.' })
     }
     const investigationId = input.investigation_id || null
+    const evidenceTypes = new Set(['Document', 'Image', 'Log', 'Audio', 'Video', 'Other'])
+    if (input.evidence_type != null && !evidenceTypes.has(input.evidence_type)) return reply(res, 400, { error: 'Evidence type is not supported.' })
     if (investigationId && !idPattern.test(investigationId)) return reply(res, 400, { error: 'Investigation ID is invalid.' })
     if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) return reply(res, 400, { error: 'Evidence name is required.' })
 
@@ -60,9 +62,10 @@ export default async function handler(req, res) {
       }).catch(() => {})
       return reply(res, 503, { error: 'Secure upload authorization could not be created.' })
     }
+    const uploadUrl = `${auth.url}/storage/v1/object/upload/sign/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}?token=${encodeURIComponent(signedData.token)}`
     return reply(res, 201, {
       evidence: rows[0],
-      upload: { bucket: BUCKET, path, token: signedData.token, expires_in: 7200 },
+      upload: { bucket: BUCKET, path, token: signedData.token, url: uploadUrl, expires_in: 7200 },
       upload_instructions: 'Upload the file to the returned signed path using the Supabase Storage uploadToSignedUrl method, then call /api/evidence/finalize with this evidence id.',
     })
   } catch (error) {

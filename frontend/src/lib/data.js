@@ -12,7 +12,7 @@ async function request(path, method = 'GET', body) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   const payload = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(payload.error || 'The FORENSICQUERY API request failed.')
+  if (!response.ok) { const error = new Error(payload.error || 'The FORENSICQUERY API request failed.'); error.status = response.status; throw error }
   return payload
 }
 

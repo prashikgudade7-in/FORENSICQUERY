@@ -74,3 +74,48 @@ FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_event_mutation();
 
 COMMENT ON COLUMN public.evidence_events.event_hash IS
   'SHA-256 hash link for append-only application custody events. A privileged database administrator can still alter database state; this is not an external trusted timestamp or forensic certification.';
+
+CREATE OR REPLACE FUNCTION public.verify_evidence_event_chain()
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  chain_valid boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN RETURN false; END IF;
+  WITH ordered AS (
+    SELECT
+      owner_id,
+      chain_sequence,
+      previous_event_hash,
+      event_hash,
+      lag(event_hash) OVER (PARTITION BY owner_id ORDER BY chain_sequence) AS prior_hash,
+      row_number() OVER (PARTITION BY owner_id ORDER BY chain_sequence) AS expected_sequence,
+      jsonb_build_object(
+        'sequence', chain_sequence,
+        'previous_hash', previous_event_hash,
+        'owner_id', owner_id,
+        'actor_id', actor_id,
+        'evidence_id', evidence_id,
+        'event_type', event_type,
+        'details', details,
+        'created_at', created_at
+      )::text AS canonical
+    FROM public.evidence_events
+    WHERE owner_id = auth.uid() AND chain_sequence IS NOT NULL
+  )
+  SELECT COALESCE(bool_and(
+    chain_sequence = expected_sequence
+    AND previous_event_hash IS NOT DISTINCT FROM prior_hash
+    AND event_hash = encode(extensions.digest(convert_to(canonical, 'UTF8'), 'sha256'), 'hex')
+  ), false)
+  INTO chain_valid
+  FROM ordered;
+  RETURN chain_valid;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.verify_evidence_event_chain() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.verify_evidence_event_chain() TO authenticated;

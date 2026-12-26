@@ -3,6 +3,7 @@ import health from '../server/routes/health.js'
 import investigations from '../server/routes/investigations.js'
 import evidence from '../server/routes/evidence.js'
 import evidenceDownload from '../server/routes/evidence/download.js'
+import evidencePreviewText from '../server/routes/evidence/preview-text.js'
 import evidenceFinalize from '../server/routes/evidence/finalize.js'
 import evidenceProcess from '../server/routes/evidence/process.js'
 import evidenceSearch from '../server/routes/evidence/search.js'
@@ -26,6 +27,7 @@ const routes = new Map([
   ['investigations', investigations],
   ['evidence', evidence],
   ['evidence/download', evidenceDownload],
+  ['evidence/preview-text', evidencePreviewText],
   ['evidence/finalize', evidenceFinalize],
   ['evidence/process', evidenceProcess],
   ['evidence/search', evidenceSearch],

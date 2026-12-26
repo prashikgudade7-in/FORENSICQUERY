@@ -110,7 +110,7 @@ function App() {
   return <div className="app-shell">
     {menuOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)}/>}
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-      <div className="brand"><button className="brand brand-button" onClick={() => { setActive('Overview'); setMenuOpen(false); setQuery('') }} aria-label="FORENSICQUERY home"><div className="brand-mark"><Fingerprint size={23}/></div><div><div className="brand-name">FORENSIC<span>QUERY</span></div><div className="brand-caption">INVESTIGATION INTELLIGENCE</div></div></button><button className="icon-btn mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
+      <div className="brand"><button className="brand brand-button" onClick={() => { setActive('Overview'); setMenuOpen(false); setQuery('') }} aria-label="FORENSICQUERY home"><div className="brand-mark"><img src="/forensicquery-mark.svg" alt="" /></div><div><div className="brand-name">FORENSIC<span>QUERY</span></div><div className="brand-caption">INVESTIGATION INTELLIGENCE</div></div></button><button className="icon-btn mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
       <div className="workspace-switch"><div className="workspace-icon">N</div><div className="workspace-copy"><strong>Northstar Lab</strong><span>Local demo workspace</span></div><ChevronDown size={15} className="muted-icon"/></div>
       <div className="nav-label">WORKSPACE</div><nav className="nav-list">{NAV.map(item => { const Icon = item.icon; return <button key={item.label} className={`nav-item ${active === item.label ? 'active' : ''}`} onClick={() => { setActive(item.label); setQuery(''); setMenuOpen(false) }}><Icon size={18}/><span>{item.label}</span>{item.label === 'Investigations' && <small>{String(store.cases.length).padStart(2,'0')}</small>}</button> })}</nav>
       <div className="nav-label tools-label">PREFERENCES</div><button className={`nav-item ${active === 'Settings' ? 'active' : ''}`} onClick={() => setActive('Settings')}><Settings size={18}/><span>Settings</span></button>
@@ -130,7 +130,7 @@ function App() {
             </div>
             <div className="banner-art" aria-hidden="true">
               <div className="orbit orbit-one"/><div className="orbit orbit-two"/>
-              <div className="banner-seal"><Fingerprint size={55}/><span>FQ / 01</span></div>
+              <div className="banner-seal"><img src="/forensicquery-logo.svg" alt="FORENSICQUERY detective logo" /></div>
               <div className="banner-float banner-float-top"><ShieldCheck size={14}/> Evidence-first workflow</div>
               <div className="banner-float banner-float-bottom"><span className="banner-mini-dot"/> Workspace active</div>
             </div>

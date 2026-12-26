@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
 import {
   authConfigured, restoreSession, signIn, signOut, signUp,
@@ -73,6 +73,7 @@ export default function AuthGate() {
 }
 
 function MfaGate({ setupRequired, onComplete }) {
+  const started = useRef(false)
   const [factorId, setFactorId] = useState('')
   const [challengeId, setChallengeId] = useState('')
   const [qrCode, setQrCode] = useState('')
@@ -82,6 +83,8 @@ function MfaGate({ setupRequired, onComplete }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (started.current) return
+    started.current = true
     let active = true
     async function prepare() {
       try {

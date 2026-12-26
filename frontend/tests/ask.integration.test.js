@@ -14,7 +14,7 @@ const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base
 const records = [{
   evidence_id: EVIDENCE_ID, evidence_name: 'Authentication log', file_name: 'auth.log',
   evidence_type: 'Log', sha256: 'a'.repeat(64),
-  snippet: 'login successful for alice', relevance: 0.82, line_number: 12, extraction_method: 'native',
+  snippet: 'login successful for alice', relevance: 0.82,
 }]
 function request() {
   const body = { question: 'What happened to Alice?' }
@@ -36,6 +36,12 @@ async function withBackend(aiAnswer, run) {
     if (target.includes('/auth/v1/user')) return json({ id: USER_ID })
     if (target.includes('/rpc/consume_user_rate_limit')) return json(true)
     if (target.includes('/rest/v1/rpc/search_evidence')) return json(records)
+    if (target.includes('/rest/v1/evidence_records?')) return json([{
+      id: EVIDENCE_ID,
+      extracted_text: Array.from({ length: 11 }, (_, index) => 'unrelated event ' + (index + 1)).concat('2026-12-26T10:00:00Z login successful for alice').join('\n'),
+      ocr_text: null,
+      extraction_method: 'native',
+    }])
     if (target.includes('/rest/v1/evidence_events')) return json([])
     if (target === 'https://ai-gateway.vercel.sh/v1/chat/completions') {
       return json({ choices: [{ message: { content: aiAnswer } }] })

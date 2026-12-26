@@ -24,7 +24,6 @@ declare
   v_limit integer;
   v_window integer;
   v_attempts integer;
-  v_started timestamptz;
 begin
   if v_user_id is null then
     raise exception 'authenticated user required' using errcode = '42501';
@@ -48,14 +47,14 @@ begin
     set window_started_at = case
           when current_limit.window_started_at + make_interval(secs => v_window) <= now()
           then now()
-          else public.user_rate_limits.window_started_at
+          else current_limit.window_started_at
         end,
         attempts = case
           when public.user_rate_limits.window_started_at + make_interval(secs => v_window) <= now()
           then 1
           else current_limit.attempts + 1
         end
-  returning attempts, window_started_at into v_attempts, v_started;
+  returning attempts into v_attempts;
 
   return v_attempts <= v_limit;
 end;

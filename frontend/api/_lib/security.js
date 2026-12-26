@@ -8,7 +8,9 @@ const MAX_BODY_BYTES = 64 * 1024
 export function cookies(req) {
   return Object.fromEntries(String(req.headers.cookie || '').split(';').map(part => {
     const index = part.indexOf('=')
-    return index < 0 ? ['', ''] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())]
+    if (index < 0) return ['', '']
+    const raw = part.slice(index + 1).trim()
+    try { return [part.slice(0, index).trim(), decodeURIComponent(raw)] } catch { return [part.slice(0, index).trim(), ''] }
   }).filter(([key]) => key))
 }
 
@@ -76,7 +78,8 @@ export function verifyCsrf(req) {
 
 export function checkBodySize(req) {
   const length = Number(req.headers['content-length'] || 0)
-  if (length > MAX_BODY_BYTES) {
+  const actual = Buffer.byteLength(JSON.stringify(req.body ?? null))
+  if (!Number.isFinite(length) || length > MAX_BODY_BYTES || actual > MAX_BODY_BYTES) {
     const error = new Error('Request body exceeds the allowed size.')
     error.status = 413
     throw error

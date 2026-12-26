@@ -1,11 +1,11 @@
-const timestampPattern = /\\b(20\\d{2}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:?\\d{2})?|20\\d{2}-\\d{2}-\\d{2})\\b/
+const timestampPattern = /\b(20\d{2}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})?|20\d{2}-\d{2}-\d{2})\b/
 const signals = [
-  { group: 'Authentication', polarity: 'positive', pattern: /\\b(login successful|successful login|authenticated successfully|authentication succeeded)\\b/i },
-  { group: 'Authentication', polarity: 'negative', pattern: /\\b(failed login|login failed|authentication failed|invalid password|authentication denied)\\b/i },
-  { group: 'Access control', polarity: 'positive', pattern: /\\b(access granted|permission granted|authorized access|access allowed)\\b/i },
-  { group: 'Access control', polarity: 'negative', pattern: /\\b(access denied|permission denied|unauthorized access|access forbidden)\\b/i },
-  { group: 'Service state', polarity: 'positive', pattern: /\\b(service started|service running|system enabled|service enabled)\\b/i },
-  { group: 'Service state', polarity: 'negative', pattern: /\\b(service stopped|service unavailable|system disabled|service disabled)\\b/i },
+  { group: 'Authentication', polarity: 'positive', pattern: /\b(login successful|successful login|authenticated successfully|authentication succeeded)\b/i },
+  { group: 'Authentication', polarity: 'negative', pattern: /\b(failed login|login failed|authentication failed|invalid password|authentication denied)\b/i },
+  { group: 'Access control', polarity: 'positive', pattern: /\b(access granted|permission granted|authorized access|access allowed)\b/i },
+  { group: 'Access control', polarity: 'negative', pattern: /\b(access denied|permission denied|unauthorized access|access forbidden)\b/i },
+  { group: 'Service state', polarity: 'positive', pattern: /\b(service started|service running|system enabled|service enabled)\b/i },
+  { group: 'Service state', polarity: 'negative', pattern: /\b(service stopped|service unavailable|system disabled|service disabled)\b/i },
 ]
 const stopWords = new Set(['the','and','for','with','from','this','that','was','were','has','have','had','into','user','system','service','login','access','authentication','authenticated','failed','success','successful','failure','denied','granted','allowed','unauthorized','permission','enabled','disabled','started','stopped','running','unavailable'])
 const MAX_TEXT_PER_RECORD = 50000
@@ -19,7 +19,7 @@ export function extractTimeline(records) {
   const events = []
   let linesProcessed = 0
   for (const record of records) {
-    const lines = String(record.extracted_text || '').slice(0, MAX_TEXT_PER_RECORD).split(/\\r?\\n/)
+    const lines = String(record.extracted_text || '').slice(0, MAX_TEXT_PER_RECORD).split(/\r?\n/)
     for (let index = 0; index < lines.length; index++) {
       if (++linesProcessed > MAX_ANALYSIS_LINES || events.length >= MAX_TIMELINE_EVENTS) break
       const line = lines[index]
@@ -27,7 +27,7 @@ export function extractTimeline(records) {
       if (!match) continue
       const date = new Date(match[1].length === 10 ? `${match[1]}T00:00:00Z` : match[1])
       if (!Number.isFinite(date.getTime())) continue
-      const description = line.replace(match[1], '').replace(/^\\s*[-|,:;]+\\s*/, '').trim()
+      const description = line.replace(match[1], '').replace(/^\s*[-|,:;]+\s*/, '').trim()
       if (!description) continue
       events.push({
         timestamp: date.toISOString(),
@@ -46,7 +46,7 @@ export function extractTimeline(records) {
 
 function subjectTokens(text) {
   return new Set(text.toLowerCase().replace(timestampPattern, '').replace(/[^a-z0-9]+/g, ' ')
-    .split(/\\s+/).filter(token => token.length > 2 && !stopWords.has(token)))
+    .split(/\s+/).filter(token => token.length > 2 && !stopWords.has(token)))
 }
 
 function similarity(left, right) {
@@ -60,7 +60,7 @@ export function findPotentialContradictions(records) {
   const observations = []
   let linesProcessed = 0
   for (const record of records) {
-    const lines = String(record.extracted_text || '').slice(0, MAX_TEXT_PER_RECORD).split(/\\r?\\n/)
+    const lines = String(record.extracted_text || '').slice(0, MAX_TEXT_PER_RECORD).split(/\r?\n/)
     for (let index = 0; index < lines.length; index++) {
       if (++linesProcessed > MAX_ANALYSIS_LINES || observations.length >= MAX_CONTRADICTION_OBSERVATIONS) break
       const line = lines[index]

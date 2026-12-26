@@ -5,13 +5,13 @@ export function reply(res, status, body) {
 }
 
 export function configReady() {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY)
+  return Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY))
 }
 
 export async function authenticate(req) {
   const url = process.env.SUPABASE_URL
-  const key = process.env.SUPABASE_ANON_KEY
-  if (!url || !key) return { error: 'Backend is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in the server environment.', status: 503 }
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY
+  if (!url || !key) return { error: 'Backend is not configured. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the server environment.', status: 503 }
   const header = req.headers.authorization || ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : ''
   if (!token) return { error: 'A valid bearer access token is required.', status: 401 }

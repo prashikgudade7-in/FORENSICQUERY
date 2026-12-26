@@ -31,7 +31,14 @@ export default async function handler(req, res) {
       await markRejected(auth, id, 'File exceeds the allowed size.')
       return reply(res, 400, { error: 'Uploaded file exceeds the 6 MiB limit.' })
     }
-    const bytes = await readEvidenceResponse(download, MAX_EVIDENCE_BYTES)
+    let bytes
+    try {
+      bytes = await readEvidenceResponse(download, MAX_EVIDENCE_BYTES)
+    } catch (error) {
+      await removeObject(auth, evidence.storage_path)
+      await markRejected(auth, id, error.message)
+      return reply(res, 422, { error: 'Uploaded file could not be read within the allowed size and format limits.' })
+    }
     let verified
     try {
       verified = inspectEvidenceBytes({ bytes, fileName: evidence.file_name, mimeType: evidence.mime_type })

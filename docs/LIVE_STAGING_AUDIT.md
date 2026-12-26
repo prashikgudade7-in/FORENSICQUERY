@@ -34,7 +34,7 @@ The following application dependencies were not present at inspection time:
 - Full-text `search_vector` column/index.
 - Investigation audit schema and report audit event vocabulary.
 
-The live `evidence_events.actor_id` column was nullable, while current application policy expects actor attribution to be mandatory.
+The live `evidence_events.actor_id` column was nullable, while current application policy expects actor attribution to be mandatory. The local security migration backfills it from `owner_id`, enforces `NOT NULL`, and adds an index for this foreign key.
 
 RLS is enabled on the three existing public tables, but the inspected policy set did not include the current AAL2 restrictive policies. The tables did not have FORCE ROW LEVEL SECURITY enabled.
 
@@ -53,7 +53,7 @@ The current backend calls `consume_user_rate_limit` during authentication and us
 
 ### Advisor snapshot
 
-A fresh Supabase advisor check on 2026-12-26 reported no security lints and no critical issues. The performance advisor reported one unindexed foreign key on `evidence_events.actor_id`; the feature branch now adds `evidence_events_actor_id_idx` in the custody migration. Five existing indexes were marked unused, which is expected on an empty/low-traffic project; retain them until workload data supports a safe index review.
+An earlier Supabase advisor snapshot reported an unindexed foreign key on `evidence_events.actor_id`; the local security migration now adds `evidence_events_actor_id_idx`. The latest read-only warning-level security and performance advisor queries returned no warnings. Five existing indexes were previously marked unused, which is expected on an empty/low-traffic project; retain them until workload data supports a safe index review.
 
 ### Safe next step
 
@@ -101,20 +101,20 @@ The latest inspected Vercel deployment failed with:
 
 Vercel reported the Hobby limit of 12 Serverless Functions per deployment. The previous repository exposed 18 API route files.
 
-The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest verified GitHub Actions run for feature commit `fa32242ea1ef5ca312de0394763a9dbccb8a2cf8` passed **109 tests, 0 failures**, dependency audit, API syntax checks and the production frontend build. CodeQL also passed for that feature tree.
+The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest verified GitHub Actions run for feature commit `e0da647db5936d262f218f19036abf6247211653` passed **121 tests, 0 failures**, dependency audit, API syntax checks and the production frontend build. CodeQL also passed for this feature tree.
 
 ### Preview deployment status
 
-Vercel has a **READY** protected Preview deployment for an earlier branch commit (`3698eb597a82915c423f59cfee7adbc8f92734d0`). Its Vite production build completed successfully on Node 26, confirming that the consolidated single-function architecture passes Vercel's build pipeline and no longer hits the earlier 12-function limit. This preview predates the latest OCR, audit and migration changes and is not a validation of the current branch head. Preview SSO protection is enabled, so an authenticated browser/API smoke test remains outstanding.
+Vercel has a **READY** protected Preview deployment for branch commit `280b3000b8e440bde5f14e9d22575c8b90af9586`. Its Vite production build completed successfully on Node 26, confirming that the consolidated single-function architecture and `bom1` region configuration pass the Vercel build pipeline and no longer hit the earlier 12-function limit. This preview predates the latest extracted-text preview and report-hash changes and is not a validation of the current branch head. Preview SSO protection is enabled, so an authenticated browser/API smoke test remains outstanding.
 
-The current feature branch head has no Vercel Preview deployment yet. The latest READY Production deployment is still from the older `main` commit `efae548f53f14dcd6d94e462661004657d7e3721`; its alias is `forensicquery-frontend.vercel.app`. Earlier manual preview deployment attempts were blocked by the free deployment API quota (more than 100 deployments; retry window reported as 24 hours). After the quota resets, deploy the current branch head to a protected Preview using the connected Git integration or Vercel dashboard; do not change billing settings automatically. The existing Production deployment is not the current feature branch.
+The current feature branch head has no Vercel Preview deployment yet. The latest READY Production deployment is still from the older `main` commit `efae548f53f14dcd6d94e462661004657d7e3721`; its alias is `forensicquery-frontend.vercel.app`. An earlier manual preview deployment request was blocked by the free deployment API quota. The connected Git integration subsequently created the READY Preview for commit `280b3000`; the current branch head is newer and still needs its own Preview build. After the quota permits, deploy the current branch head to a protected Preview using the connected Git integration or Vercel dashboard; do not change billing settings automatically. The existing Production deployment is not the current feature branch.
 
 ## Release blockers
 
 1. Reconcile the live Supabase schema and security policies with the application code.
 2. `APP_ORIGIN` is now configured for the existing Vercel Production domain; verify it again when a custom production domain is selected.
 3. Confirm TOTP MFA is enabled and verify AAL2 with real test accounts.
-4. Confirm the new `bom1` region setting in a fresh Vercel Preview; the current READY preview predates this configuration.
+4. The `bom1` region setting is present in the READY Preview for commit `280b3000`; confirm it again on a fresh Preview for the current branch head.
 5. Deploy the consolidated API to a protected preview after Vercel's deployment quota permits.
 6. Run two-account RLS/BOLA, upload/download, archive, search, audit and MFA tests against staging.
 7. Verify backup and restore before production cutover.

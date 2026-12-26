@@ -14,12 +14,18 @@ export default async function handler(req, res) {
     }
     const filters = ['select=id,evidence_id,actor_id,event_type,details,created_at', 'order=created_at.desc', 'limit=100']
     if (evidenceId) filters.push(`evidence_id=eq.${evidenceId}`)
-    const [evidenceEvents, investigationEvents] = await Promise.all([
-      databaseRequest(auth, 'evidence_events', { query: filters.join('&') }),
-      evidenceId ? Promise.resolve([]) : databaseRequest(auth, 'investigation_events', {
-        query: 'select=id,investigation_id,actor_id,event_type,details,created_at&order=created_at.desc&limit=100',
-      }),
-    ])
+    let evidenceEvents
+    try {
+      evidenceEvents = await databaseRequest(auth, 'evidence_events', {
+        query: filters.join('&') + ',chain_sequence,previous_event_hash,event_hash',
+      })
+    } catch (error) {
+      if (!/chain_sequence|previous_event_hash|event_hash|schema cache|does not exist/i.test(String(error.message))) throw error
+      evidenceEvents = await databaseRequest(auth, 'evidence_events', { query: filters.join('&') })
+    }
+    const investigationEvents = evidenceId ? [] : await databaseRequest(auth, 'investigation_events', {
+      query: 'select=id,investigation_id,actor_id,event_type,details,created_at&order=created_at.desc&limit=100',
+    })
     const events = [
       ...(evidenceEvents || []).map(event => ({ ...event, scope: 'evidence' })),
       ...(investigationEvents || []).map(event => ({ ...event, evidence_id: null, scope: 'investigation' })),

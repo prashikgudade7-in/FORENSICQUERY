@@ -48,7 +48,7 @@ export default async function handler(req, res) {
       try {
         rows = await databaseRequest(auth, 'evidence_records', { query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,storage_path,extracted_text,ocr_text,ocr_status,extraction_method,extraction_completed_at,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc' })
       } catch (error) {
-        if (!String(error.message).includes('column') || !String(error.message).includes('does not exist')) throw error
+        if (!/ocr_text|ocr_status|extraction_method|extraction_completed_at|schema cache|does not exist/i.test(String(error.message))) throw error
         rows = await databaseRequest(auth, 'evidence_records', { query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,storage_path,extracted_text,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc' })
       }
       return reply(res, 200, { evidence: rows })

@@ -75,3 +75,25 @@ test('sends only verified owner evidence to the OCR provider and stores the resu
     assert.equal(JSON.parse(eventCall.options.body).event_type, 'ocr_completed')
   } finally { globalThis.fetch = oldFetch }
 })
+
+
+test('requires explicit external-processing consent before reading the private file', async () => {
+  const oldFetch = globalThis.fetch
+  let evidenceRead = false
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/evidence_records?')) evidenceRead = true
+    throw new Error('No evidence or external provider request should occur without consent.')
+  }
+  try {
+    const req = request()
+    req.body = { id: EVIDENCE_ID }
+    req.headers['content-length'] = String(JSON.stringify(req.body).length)
+    const res = response()
+    await handler(req, res)
+    assert.equal(res.statusCode, 400)
+    assert.match(res.body.error, /explicit consent/i)
+    assert.equal(evidenceRead, false)
+  } finally { globalThis.fetch = oldFetch }
+})

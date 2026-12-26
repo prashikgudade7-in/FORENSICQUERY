@@ -111,6 +111,10 @@ Before deploying a preview:
 
 Do not point a public production domain at the app until live RLS/BOLA, storage cleanup, recovery and backup tests pass. Deployment has not been performed as part of this branch work.
 
+## Release documentation
+
+See [`docs/PRODUCTION_RELEASE_RUNBOOK.md`](docs/PRODUCTION_RELEASE_RUNBOOK.md) for the migration sequence, Supabase/Vercel configuration, live staging acceptance tests, rollback guidance and explicit release gates.
+
 ## API overview
 
 - `/api/auth/*` — sign-in, sign-up, session, sign-out and MFA.

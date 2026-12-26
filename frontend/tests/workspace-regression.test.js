@@ -119,3 +119,17 @@ test('audit event migration permits processed evidence events', async () => {
   assert.match(sql, /'exported'/)
   assert.match(sql, /'viewed'/)
 })
+
+test('report generation API stores bounded counts in the owner-scoped audit log', async () => {
+  const api = await readFile(new URL('../api/reports/audit.js', import.meta.url), 'utf8')
+  assert.match(api, /authenticate\(req\)/)
+  assert.match(api, /event_type: 'report_generated'/)
+  assert.match(api, /Number\.isSafeInteger/)
+  assert.match(api, /investigation_count/)
+})
+
+test('report generation audit migration permits report_generated events', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000800_report_audit.sql', import.meta.url), 'utf8')
+  assert.match(sql, /'report_generated'/)
+  assert.match(sql, /investigation_events_event_type_check/)
+})

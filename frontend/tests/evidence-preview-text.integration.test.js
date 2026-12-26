@@ -85,3 +85,74 @@ test('does not return indexed text for unverified evidence', async () => {
     assert.equal(res.statusCode, 409)
   } finally { globalThis.fetch = oldFetch }
 })
+
+
+test('does not disclose indexed text when the evidence owner differs', async () => {
+  const oldFetch = globalThis.fetch
+  let auditAttempted = false
+  globalThis.fetch = async url => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/evidence_records?')) return json([{
+      id: EVIDENCE_ID, owner_id: '33333333-3333-4333-8333-333333333333',
+      upload_status: 'verified', extracted_text: 'private text',
+    }])
+    if (String(url).includes('/rest/v1/evidence_events')) auditAttempted = true
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = response()
+    await handler(request(), res)
+    assert.equal(res.statusCode, 404)
+    assert.equal(auditAttempted, false)
+    assert.equal(res.body.text, undefined)
+  } finally { globalThis.fetch = oldFetch }
+})
+
+test('falls back to native text when optional OCR columns are not deployed', async () => {
+  const oldFetch = globalThis.fetch
+  let evidenceReads = 0
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/evidence_records?')) {
+      evidenceReads += 1
+      if (evidenceReads === 1) return json({ code: '42703', message: 'column ocr_text does not exist' }, 400)
+      return json([{
+        id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'notes.txt',
+        upload_status: 'verified', extracted_text: 'legacy native extraction',
+      }])
+    }
+    if (String(url).includes('/rest/v1/evidence_events') && options.method === 'POST') return json([])
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = response()
+    await handler(request(), res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(evidenceReads, 2)
+    assert.equal(res.body.text, 'legacy native extraction')
+    assert.equal(res.body.extraction_method, 'native')
+  } finally { globalThis.fetch = oldFetch }
+})
+
+test('caps long extracted-text previews', async () => {
+  const oldFetch = globalThis.fetch
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/evidence_records?')) return json([{
+      id: EVIDENCE_ID, owner_id: USER_ID, file_name: 'long.txt',
+      upload_status: 'verified', extracted_text: 'x'.repeat(50001),
+    }])
+    if (String(url).includes('/rest/v1/evidence_events') && options.method === 'POST') return json([])
+    throw new Error('Unexpected fetch: ' + url)
+  }
+  try {
+    const res = response()
+    await handler(request(), res)
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.body.text.length, 50000)
+    assert.equal(res.body.truncated, true)
+  } finally { globalThis.fetch = oldFetch }
+})

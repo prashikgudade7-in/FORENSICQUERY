@@ -55,11 +55,11 @@ export default async function handler(req, res) {
       throw new Error('The document could not be safely parsed within the configured extraction limits.')
     }
     const extracted = String(extraction.text || '')
-    if (extracted.includes('\\u0000')) throw new Error('The document contains unsupported binary content.')
+    if (extracted.includes('\u0000')) throw new Error('The document contains unsupported binary content.')
     if (extension === '.json') {
       try { JSON.parse(extracted) } catch { throw new Error('The JSON document is malformed.') }
     }
-    const normalized = extracted.replace(/\\r\\n?/g, '\\n').slice(0, 50000)
+    const normalized = extracted.replace(/\r\n?/g, '\n').slice(0, 50000)
     const wasTruncated = Boolean(extraction.truncated) || extracted.length > normalized.length
     const updated = await databaseRequest(auth, 'evidence_records', {
       method: 'PATCH', query: `id=eq.${id}&upload_status=eq.verified`,

@@ -4,6 +4,11 @@ import { cookies, ensureCsrfCookie, setSessionCookies, clearSessionCookies } fro
 const ACCESS_COOKIE = process.env.NODE_ENV === 'production' ? '__Host-fq_access' : 'fq_access'
 const REFRESH_COOKIE = process.env.NODE_ENV === 'production' ? '__Host-fq_refresh' : 'fq_refresh'
 
+function assuranceLevel(token) {
+  try { return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).aal || 'aal1' }
+  catch { return 'aal1' }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') return reply(res, 405, { error: 'Method not allowed.' })
   const csrfToken = ensureCsrfCookie(req, res)
@@ -11,7 +16,7 @@ export default async function handler(req, res) {
   if (config.error) return reply(res, config.status, { user: null, csrfToken })
   const jar = cookies(req)
   let access = jar[ACCESS_COOKIE]
-  let refresh = jar[REFRESH_COOKIE]
+  const refresh = jar[REFRESH_COOKIE]
   try {
     let user = null
     if (access) {
@@ -31,11 +36,25 @@ export default async function handler(req, res) {
       const data = await response.json().catch(() => ({}))
       if (response.ok && data.access_token && data.refresh_token) {
         setSessionCookies(res, req, data)
+        access = data.access_token
         user = data.user
       } else clearSessionCookies(res, req)
     }
-    if (!user?.id) return reply(res, 200, { user: null, csrfToken })
-    return reply(res, 200, { user, csrfToken })
+    if (!user?.id || !access) return reply(res, 200, { user: null, csrfToken })
+
+    const aal = assuranceLevel(access)
+    let hasVerifiedFactor = false
+    if (process.env.REQUIRE_MFA === 'true') {
+      const factorResponse = await fetch(`${config.url}/auth/v1/factors`, {
+        headers: { apikey: config.key, Authorization: `Bearer ${access}` },
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!factorResponse.ok) return reply(res, 503, { error: 'Could not check multi-factor enrollment.' })
+      const factorData = await factorResponse.json()
+      hasVerifiedFactor = (factorData.totp || []).some(f => f.status === 'verified')
+    }
+    const mfaRequired = process.env.REQUIRE_MFA === 'true' && aal !== 'aal2'
+    return reply(res, 200, { user, csrfToken, aal, mfaRequired, mfaSetupRequired: mfaRequired && !hasVerifiedFactor })
   } catch {
     return reply(res, 503, { error: 'Session service is temporarily unavailable.' })
   }

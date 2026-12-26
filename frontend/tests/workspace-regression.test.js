@@ -45,7 +45,7 @@ test('workspace loads audit events from the backend', async () => {
 })
 
 test('document search SQL enforces owner scope and excludes archived evidence', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000500_document_search.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000500_document_search.sql', import.meta.url), 'utf8')
   assert.match(sql, /using gin \(search_vector\)/i)
   assert.match(sql, /e\.owner_id = auth\.uid\(\)/i)
   assert.match(sql, /e\.archived_at is null/i)
@@ -69,7 +69,7 @@ test('Q&A returns evidence source metadata rather than unsupported conclusions',
 })
 
 test('investigation audit migration is owner-scoped and append-only', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000600_investigation_audit.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000600_investigation_audit.sql', import.meta.url), 'utf8')
   assert.match(sql, /enable row level security/i)
   assert.match(sql, /owner_id = \(select auth\.uid\(\)\)/i)
   assert.match(sql, /actor_id = \(select auth\.uid\(\)\)/i)
@@ -114,7 +114,7 @@ test('processing and download actions emit append-only evidence audit events', a
 })
 
 test('audit event migration permits processed evidence events', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000700_audit_event_types.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000700_audit_event_types.sql', import.meta.url), 'utf8')
   assert.match(sql, /'processed'/)
   assert.match(sql, /'exported'/)
   assert.match(sql, /'viewed'/)
@@ -129,13 +129,13 @@ test('report generation API stores bounded counts in the owner-scoped audit log'
 })
 
 test('report generation audit migration permits report_generated events', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000800_report_audit.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000800_report_audit.sql', import.meta.url), 'utf8')
   assert.match(sql, /'report_generated'/)
   assert.match(sql, /investigation_events_event_type_check/)
 })
 
 test('rate-limit RPC is authenticated and binds keys to auth.uid', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000900_user_scoped_rate_limits.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000900_user_scoped_rate_limits.sql', import.meta.url), 'utf8')
   assert.match(sql, /drop function if exists public\.consume_auth_rate_limit/)
   assert.match(sql, /v_user_id uuid := auth\.uid\(\)/)
   assert.match(sql, /create or replace function public\.consume_user_rate_limit/)

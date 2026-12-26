@@ -20,8 +20,10 @@ export async function restoreSession() {
   if (!currentUser) return null
   const assurance = await api('/api/mfa')
   if (assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2') {
-    try { await api('/api/auth', { action: 'logout' }) } finally { currentUser = null }
-    return null
+    const factor = (assurance.factors || []).find(item => item.factor_type === 'totp' && item.status === 'verified')
+    if (!factor) return { user: currentUser }
+    const challenge = await api('/api/mfa', { action: 'challenge', factorId: factor.id })
+    return { user: currentUser, needsMfa: true, factorId: factor.id, challengeId: challenge.challenge.id }
   }
   return { user: currentUser }
 }

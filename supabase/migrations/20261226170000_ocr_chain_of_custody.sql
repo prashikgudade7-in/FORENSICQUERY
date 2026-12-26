@@ -1,0 +1,76 @@
+-- OCR output is stored separately so the original best-effort extraction is preserved.
+ALTER TABLE public.evidence_records
+  ADD COLUMN IF NOT EXISTS ocr_text text,
+  ADD COLUMN IF NOT EXISTS ocr_status text,
+  ADD COLUMN IF NOT EXISTS extraction_method text,
+  ADD COLUMN IF NOT EXISTS extraction_completed_at timestamptz;
+
+ALTER TABLE public.evidence_records
+  DROP CONSTRAINT IF EXISTS evidence_records_ocr_text_length_check;
+ALTER TABLE public.evidence_records
+  ADD CONSTRAINT evidence_records_ocr_text_length_check
+  CHECK (ocr_text IS NULL OR char_length(ocr_text) <= 200000);
+
+ALTER TABLE public.evidence_events
+  ADD COLUMN IF NOT EXISTS chain_sequence bigint,
+  ADD COLUMN IF NOT EXISTS previous_event_hash text,
+  ADD COLUMN IF NOT EXISTS event_hash text;
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+CREATE OR REPLACE FUNCTION public.set_evidence_event_chain()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, extensions
+AS $$
+DECLARE
+  previous_sequence bigint;
+  previous_hash text;
+  canonical text;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.owner_id::text, 0));
+  SELECT chain_sequence, event_hash
+    INTO previous_sequence, previous_hash
+    FROM public.evidence_events
+    WHERE owner_id = NEW.owner_id AND chain_sequence IS NOT NULL
+    ORDER BY chain_sequence DESC
+    LIMIT 1;
+  NEW.chain_sequence := COALESCE(previous_sequence, 0) + 1;
+  NEW.previous_event_hash := previous_hash;
+  canonical := jsonb_build_object(
+    'sequence', NEW.chain_sequence,
+    'previous_hash', NEW.previous_event_hash,
+    'owner_id', NEW.owner_id,
+    'actor_id', NEW.actor_id,
+    'evidence_id', NEW.evidence_id,
+    'event_type', NEW.event_type,
+    'details', NEW.details,
+    'created_at', NEW.created_at
+  )::text;
+  NEW.event_hash := encode(extensions.digest(convert_to(canonical, 'UTF8'), 'sha256'), 'hex');
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS evidence_events_chain_before_insert ON public.evidence_events;
+CREATE TRIGGER evidence_events_chain_before_insert
+BEFORE INSERT ON public.evidence_events
+FOR EACH ROW EXECUTE FUNCTION public.set_evidence_event_chain();
+
+CREATE OR REPLACE FUNCTION public.prevent_evidence_event_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Evidence custody events are append-only.';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS evidence_events_immutable ON public.evidence_events;
+CREATE TRIGGER evidence_events_immutable
+BEFORE UPDATE OR DELETE ON public.evidence_events
+FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_event_mutation();
+
+COMMENT ON COLUMN public.evidence_events.event_hash IS
+  'SHA-256 hash link for append-only application custody events. A privileged database administrator can still alter database state; this is not an external trusted timestamp or forensic certification.';

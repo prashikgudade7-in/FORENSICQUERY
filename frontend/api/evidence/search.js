@@ -13,6 +13,14 @@ export default async function handler(req, res) {
       method: 'POST',
       body: { p_query: query, p_limit: 25 },
     })
+    await Promise.all((results || []).map(row => databaseRequest(auth, 'evidence_events', {
+      method: 'POST',
+      body: {
+        owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: row.evidence_id,
+        event_type: 'viewed',
+        details: { note: 'Evidence returned by full-text search.', query_length: query.length },
+      },
+    }).catch(() => null)))
     return reply(res, 200, { query, results: results || [] })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))

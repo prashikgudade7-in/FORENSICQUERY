@@ -1,0 +1,19 @@
+-- Evidence object lifecycle: metadata is not trusted until bytes are verified.
+alter table public.evidence_records
+  add column if not exists storage_path text unique,
+  add column if not exists upload_status text not null default 'metadata_only',
+  add column if not exists file_verified_at timestamptz;
+
+alter table public.evidence_records
+  drop constraint if exists evidence_records_upload_status_check;
+alter table public.evidence_records
+  add constraint evidence_records_upload_status_check
+  check (upload_status in ('metadata_only','upload_pending','verified','rejected'));
+
+update storage.buckets
+set public = false,
+    file_size_limit = 6291456
+where id = 'forensic-evidence';
+
+-- The app uses a short-lived signed URL for one immutable, owner-scoped object path.
+-- Keep all object reads behind the existing owner + investigation + AAL2 policies.

@@ -48,6 +48,28 @@ alter table public.investigations enable row level security;
 alter table public.evidence_records enable row level security;
 alter table public.evidence_events enable row level security;
 
+-- Keep API audit-event writes compatible with the core schema.
+-- actor_id is explicit so the database can verify who performed each action.
+alter table public.evidence_events
+  add column if not exists actor_id uuid references auth.users(id) on delete cascade;
+
+update public.evidence_events
+set actor_id = owner_id
+where actor_id is null;
+
+alter table public.evidence_events
+  alter column actor_id set not null;
+
+alter table public.evidence_events
+  drop constraint if exists evidence_events_event_type_check;
+
+alter table public.evidence_events
+  add constraint evidence_events_event_type_check
+  check (event_type in (
+    'registered','viewed','exported','hash_checked','transferred',
+    'note_added','archived','metadata_updated'
+  ));
+
 drop policy if exists "investigations_select_own" on public.investigations;
 create policy "investigations_select_own" on public.investigations
   for select to authenticated using (owner_id = (select auth.uid()));

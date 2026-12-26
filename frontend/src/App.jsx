@@ -69,12 +69,10 @@ function App({ user, onSignOut }) {
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('forensicquery-theme', theme) }, [theme])
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 3000); return () => clearTimeout(t) }, [notice])
   useEffect(() => { let live = true; fetch('/api/health').then(r => r.ok ? r.json() : Promise.reject(new Error('API unavailable'))).then(data => { if (live) setBackendHealth({ checked: true, online: data.status === 'online', databaseConfigured: Boolean(data.databaseConfigured) }) }).catch(() => { if (live) setBackendHealth({ checked: true, online: false, databaseConfigured: false }) }); return () => { live = false } }, [])
-  const log = (title, detail) => setStore(s => ({ ...s, activity: [{ id: uid(), title, detail, time: now() }, ...s.activity].slice(0, 30) }))
   const addCase = async (data) => {
     try {
       const item = await saveInvestigation(data, editing && editing.id)
       setStore(s => ({ ...s, cases: editing ? s.cases.map(c => c.id === editing.id ? item : c) : [item, ...s.cases] }))
-      log(editing ? 'Investigation updated' : 'Investigation created', item.title)
       setModal(null); setEditing(null); setNotice(item.auditRecorded ? 'Investigation saved to database' : 'Investigation saved, but its audit event could not be recorded')
     } catch (error) { setNotice('Save failed: ' + error.message) }
   }
@@ -83,7 +81,7 @@ function App({ user, onSignOut }) {
     try {
       const result = await deleteInvestigation(item.id)
       setStore(s => ({ ...s, cases: s.cases.filter(c => c.id !== item.id) }))
-      log('Investigation deleted', item.title); setNotice(result.audit_recorded ? 'Investigation deleted from database' : 'Investigation deleted, but its audit event could not be recorded')
+      setNotice(result.audit_recorded ? 'Investigation deleted from database' : 'Investigation deleted, but its audit event could not be recorded')
     } catch (error) { setNotice('Delete failed: ' + error.message) }
   }
   const addEvidence = async (data) => {
@@ -113,7 +111,6 @@ function App({ user, onSignOut }) {
         item = await saveEvidence(data, editing && editing.id)
       }
       setStore(s => ({ ...s, evidence: editing ? s.evidence.map(e => e.id === editing.id ? item : e) : [item, ...s.evidence] }))
-      log(editing ? 'Evidence metadata updated' : 'Evidence metadata registered', item.name)
       setModal(null); setEditing(null); setNotice(processingNotice || (!item.auditRecorded ? 'Evidence saved, but its audit event could not be recorded' : (data.uploadFile ? 'File uploaded and verified by the server' : 'Evidence metadata saved without a file')))
     } catch (error) {
       if (pendingUploadId) await archiveEvidence(pendingUploadId).catch(() => {})
@@ -125,7 +122,7 @@ function App({ user, onSignOut }) {
     try {
       const result = await archiveEvidence(item.id)
       setStore(s => ({ ...s, evidence: s.evidence.filter(e => e.id !== item.id) }))
-      log('Evidence record archived', item.name); setNotice(result.audit_recorded ? 'Evidence archived; audit history retained' : 'Evidence archived, but its audit event could not be recorded')
+      setNotice(result.audit_recorded ? 'Evidence archived; audit history retained' : 'Evidence archived, but its audit event could not be recorded')
     } catch (error) { setNotice('Archive failed: ' + error.message) }
   }
   const ask = async () => {
@@ -136,7 +133,6 @@ function App({ user, onSignOut }) {
     try {
       const result = await askEvidence(q)
       setChat(c => [...c, { role: 'assistant', text: result.answer, sources: result.sources || [] }])
-      log('Evidence search submitted', q.slice(0, 70))
     } catch (error) {
       setChat(c => [...c, { role: 'assistant', text: 'Evidence search failed: ' + error.message, sources: [] }])
     }

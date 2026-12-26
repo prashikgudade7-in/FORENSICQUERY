@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     const model = process.env.AI_GATEWAY_MODEL
     const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token']
     if (sources.length && process.env.AI_GATEWAY_ENABLED === 'true' && model && token) {
-      const allowed = await rateLimit(req, 'ai', auth.user.id).catch(() => null)
+      const allowed = await rateLimit(req, 'ai', auth.token).catch(() => null)
       if (allowed) {
         try {
           answer = await generateGroundedAnswer({ question, sources, token, model })

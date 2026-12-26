@@ -1,5 +1,30 @@
 import { authenticate, consumeRateLimit, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 
+const ACCESS = '__Host-fq_access'
+const REFRESH = '__Host-fq_refresh'
+const MAX_AGE = 60 * 60 * 24 * 30
+
+function cookie(name, value, maxAge) {
+  return name + '=' + encodeURIComponent(value) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge
+}
+function setSession(res, session) {
+  res.setHeader('Set-Cookie', [
+    cookie(ACCESS, session.access_token, Math.max(60, Math.min(session.expires_in || 3600, 3600))),
+    cookie(REFRESH, session.refresh_token, MAX_AGE),
+  ])
+}
+async function refreshAfterMfa(auth) {
+  if (!auth.refreshToken) throw Object.assign(new Error('The MFA session could not be refreshed. Sign in again.'), { status: 401 })
+  const response = await fetch(auth.url + '/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST',
+    headers: { apikey: auth.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: auth.refreshToken }),
+  })
+  const session = await response.json().catch(() => ({}))
+  if (!response.ok || !session.access_token || !session.refresh_token) throw Object.assign(new Error('The MFA session could not be upgraded.'), { status: 401 })
+  return session
+}
+
 async function authCall(auth, path, method = 'GET', body) {
   const response = await fetch(`${auth.url}/auth/v1/${path}`, {
     method,

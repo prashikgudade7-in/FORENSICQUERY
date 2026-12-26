@@ -1,5 +1,4 @@
-impor    if (!(await requireAal2(auth))) return reply(res, 403, { error: 'AAL2 multi-factor authentication is required for this operation.' })
-t { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
+import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
 const MAX_BYTES = 25 * 1024 * 1024
 const MAX_TEXT = 200000
@@ -44,6 +43,7 @@ export default async function handler(req, res) {
   if (auth.error) return reply(res, auth.status, { error: auth.error })
   try {
     if (!(await consumeRateLimit(auth, 'evidence'))) { res.setHeader('Retry-After', '60'); return reply(res, 429, { error: 'Too many requests. Please wait one minute.' }) }
+    if (!(await requireAal2(auth))) return reply(res, 403, { error: 'AAL2 multi-factor authentication is required for this operation.' })
     const id = String(req.body?.id || '')
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return reply(res, 400, { error: 'A valid evidence id is required.' })
     const rows = await databaseRequest(auth, 'evidence_records', { query: `select=id,storage_path,file_name,mime_type,sha256&id=eq.${encodeURIComponent(id)}&archived_at=is.null` })

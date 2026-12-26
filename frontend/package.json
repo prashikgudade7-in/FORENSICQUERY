@@ -12,7 +12,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test src/lib/evidence-analysis.test.js src/lib/evidence-graph.test.js src/lib/evidence-file.test.js src/lib/evidence-extract.test.js src/lib/evidence-ocr.test.js"
+    "test": "node --test src/lib/evidence-analysis.test.js src/lib/evidence-graph.test.js src/lib/evidence-file.test.js src/lib/evidence-extract.test.js src/lib/evidence-ocr.test.js src/lib/evidence-integrity.test.js"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

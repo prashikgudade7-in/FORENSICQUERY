@@ -83,7 +83,7 @@ export default async function handler(req, res) {
         },
       })
     } catch { auditRecorded = false }
-    return reply(res, 200, { success: true, processing_status: 'processed', characters: normalized.length, truncated: wasTruncated, no_text_found: !normalized.trim(), format: extraction.format, audit_recorded: auditRecorded })
+    return reply(res, 200, { success: true, processing_status: 'processed', extracted_text: normalized, characters: normalized.length, truncated: wasTruncated, no_text_found: !normalized.trim(), format: extraction.format, audit_recorded: auditRecorded })
   } catch (error) {
     const id = req.body?.id
     if (idPattern.test(id || '')) {

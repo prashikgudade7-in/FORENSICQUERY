@@ -80,6 +80,7 @@ export async function databaseRequest(auth, table, { method = 'GET', query = '',
   if (!response.ok) {
     const error = new Error(response.status >= 500 ? 'Database service is temporarily unavailable.' : 'The requested database operation was rejected.')
     error.status = response.status >= 500 ? 503 : response.status
+    error.code = typeof data?.code === 'string' ? data.code : null
     throw error
   }
   return data

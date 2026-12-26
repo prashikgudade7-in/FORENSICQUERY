@@ -1,14 +1,16 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /frontend
+    directory: "/frontend"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-    labels: [dependencies, security]
+    open-pull-requests-limit: 10
+    groups:
+      production-dependencies:
+        dependency-type: production
+      development-dependencies:
+        dependency-type: development
   - package-ecosystem: github-actions
-    directory: /
+    directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-    labels: [dependencies, security]

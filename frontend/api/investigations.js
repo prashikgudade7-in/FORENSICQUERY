@@ -21,6 +21,12 @@ export default async function handler(req, res) {
     if (req.method === 'DELETE' || req.method === 'PATCH') {
       if (!idPattern.test(input.id || '')) return reply(res, 400, { error: 'A valid investigation id is required.' })
       if (req.method === 'DELETE') {
+        const linkedEvidence = await databaseRequest(auth, 'evidence_records', {
+          query: `select=id&investigation_id=eq.${input.id}&archived_at=is.null&limit=1`,
+        })
+        if (linkedEvidence?.length) {
+          return reply(res, 409, { error: 'This investigation still contains active evidence. Archive or reassign its evidence before deleting the investigation.' })
+        }
         await databaseRequest(auth, 'investigations', { method: 'DELETE', query: `id=eq.${input.id}`, prefer: 'return=minimal' })
         return reply(res, 200, { success: true })
       }

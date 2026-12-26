@@ -11,9 +11,13 @@ export default async function handler(req, res) {
       return reply(res, 429, { error: 'Too many requests. Please wait one minute and try again.' })
     }
     // RLS restricts this query to the authenticated user's own audit events.
-    const events = await databaseRequest(auth, 'evidence_events', {
-      query: 'select=id,evidence_id,actor_id,event_type,details,created_at,chain_sequence,previous_event_hash,event_hash&order=created_at.desc&limit=100',
-    })
+    let events
+    try {
+      events = await databaseRequest(auth, 'evidence_events', { query: 'select=id,evidence_id,actor_id,event_type,details,created_at,chain_sequence,previous_event_hash,event_hash&order=created_at.desc&limit=100' })
+    } catch (error) {
+      if (!String(error.message).includes('column') || !String(error.message).includes('does not exist')) throw error
+      events = await databaseRequest(auth, 'evidence_events', { query: 'select=id,evidence_id,actor_id,event_type,details,created_at&order=created_at.desc&limit=100' })
+    }
     return reply(res, 200, { events: events || [] })
   } catch (error) {
     return reply(res, error.status || 500, safeError(error))

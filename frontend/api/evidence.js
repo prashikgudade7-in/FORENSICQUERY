@@ -94,23 +94,24 @@ export default async function handler(req, res) {
 
     if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) return reply(res, 400, { error: 'Evidence name is required and must be 160 characters or fewer.' })
     if (input.sha256 && !hashPattern.test(input.sha256)) return reply(res, 400, { error: 'SHA-256 must be a 64-character hexadecimal digest.' })
-    const record = {
-      owner_id: auth.user.id,
-      investigation_id: input.investigation_id || null,
-      name: input.name.trim(),
-      evidence_type: input.evidence_type || 'Other',
-      source: String(input.source || '').slice(0, 500),
-      description: String(input.description || '').slice(0, 2000),
-      sha256: input.sha256 || null,
-      file_name: input.file_name || null,
-      file_size: Number.isSafeInteger(input.file_size) && input.file_size >= 0 ? input.file_size : null,
-      mime_type: input.mime_type || null,
-      integrity_label: 'Unverified',
-    }
-    const rows = await databaseRequest(auth, 'evidence_records', { method: 'POST', body: record })
-    const evidence = rows?.[0]
-    if (evidence) await addEvent(auth, evidence.id, 'registered', { note: 'Evidence metadata registered through FORENSICQUERY API.' })
-    return reply(res, 201, { evidence })
+    const fileError = validateFile(input)
+    if (fileError) return reply(res, 400, { error: fileError })
+    if (!validCaseId(input.investigation_id)) return reply(res, 400, { error: 'A valid investigation id is required.' })
+    const rows = await databaseRequest(auth, 'rpc/register_evidence_with_event', {
+      method: 'POST',
+      body: {
+        p_investigation_id: input.investigation_id || null,
+        p_name: input.name.trim(),
+        p_evidence_type: allowedTypes.has(input.evidence_type) ? input.evidence_type : 'Other',
+        p_source: String(input.source || '').slice(0, 500),
+        p_description: String(input.description || '').slice(0, 2000),
+        p_sha256: input.sha256 || null,
+        p_file_name: typeof input.file_name === 'string' ? input.file_name.slice(0, 255) : null,
+        p_file_size: input.file_size ?? null,
+        p_mime_type: typeof input.mime_type === 'string' ? input.mime_type.slice(0, 120) : null,
+      },
+    })
+    return reply(res, 201, { evidence: Array.isArray(rows) ? rows[0] : rows })
   } catch (error) {
     return reply(res, error.status || 500, safeError(error))
   }

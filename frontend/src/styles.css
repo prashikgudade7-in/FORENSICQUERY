@@ -65,3 +65,24 @@
 .timeline-entry{min-width:0}
 .timeline-limit{font-size:9px;color:var(--muted2);margin-top:12px}
 @media(max-width:680px){.conflict-pair{grid-template-columns:1fr}.timeline-row{grid-template-columns:1fr;gap:6px}}
+
+/* Evidence relationship graph */
+.relationship-panel{max-width:1100px}
+.relationship-controls{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.relationship-controls label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+.relationship-controls select{min-width:190px;max-width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font:inherit}
+.relationship-summary{display:flex;gap:20px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:10px;color:var(--muted)}
+.relationship-summary strong{color:var(--text);font-size:13px;margin-right:4px}
+.relationship-canvas{position:relative;overflow:auto;min-width:0;margin-top:15px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;min-height:180px}
+.relationship-lines{position:absolute;inset:0;width:100%;height:100%;min-width:760px;pointer-events:none}
+.relationship-line{fill:none;stroke:var(--accent);stroke-width:2;opacity:.58}
+.relationship-line.unlinked{stroke:var(--muted2);stroke-dasharray:5 6;opacity:.65}
+.relationship-column{position:absolute;top:0;bottom:0;width:36%;min-width:260px}
+.case-column{left:0}.evidence-column{right:0;width:36%}
+.relationship-column-label{position:sticky;top:0;z-index:2;padding:13px 15px;background:var(--surface2);font-size:8px;letter-spacing:1px;font-weight:800;color:var(--muted2)}
+.relationship-node{position:absolute;left:12px;right:12px;min-height:58px;padding:9px 11px;border:1px solid var(--border);border-radius:7px;background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.04);display:grid;gap:3px;align-content:center;z-index:1}
+.relationship-node strong{font-size:10px;color:var(--text);overflow-wrap:anywhere}
+.relationship-node small{font-size:8px;color:var(--muted2);overflow-wrap:anywhere}
+.relationship-node-kind{font-size:7px;letter-spacing:.8px;font-weight:800;color:var(--accent2)}
+.unlinked-node{border-style:dashed}
+@media(max-width:680px){.relationship-controls label{flex:1;min-width:140px}.relationship-controls select{min-width:0;width:100%}.relationship-summary{gap:10px}.relationship-canvas{min-width:0}.relationship-node{left:6px;right:6px;padding:8px}.relationship-column{min-width:220px}.relationship-lines{min-width:600px}}

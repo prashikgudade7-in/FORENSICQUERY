@@ -76,3 +76,20 @@ test('accepts Markdown XML HTML and TSV as validated UTF-8 text', () => {
     assert.doesNotThrow(() => inspectEvidenceBytes({ bytes: Buffer.from(value), fileName, mimeType }))
   }
 })
+
+
+test('accepts Office Open XML files only when they have a ZIP container signature', () => {
+  const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00])
+  assert.doesNotThrow(() => inspectEvidenceBytes({
+    bytes, fileName: 'case.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  }))
+  assert.doesNotThrow(() => inspectEvidenceBytes({
+    bytes, fileName: 'evidence.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  }))
+  assert.throws(() => inspectEvidenceBytes({
+    bytes: Buffer.from('not zip'), fileName: 'case.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  }), /content does not match/)
+})

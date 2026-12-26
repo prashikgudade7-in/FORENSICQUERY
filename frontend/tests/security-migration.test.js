@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 test('security migration adds actor_id before actor-scoped audit policy', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
   const actorColumn = sql.indexOf('add column if not exists actor_id')
   const actorPolicy = sql.indexOf('actor_id = (select auth.uid())')
   assert.notEqual(actorColumn, -1)
@@ -13,14 +13,14 @@ test('security migration adds actor_id before actor-scoped audit policy', async 
 })
 
 test('security migration permits the audit event types emitted by the API', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
   for (const eventType of ['registered', 'viewed', 'exported', 'hash_checked', 'transferred', 'note_added', 'archived', 'metadata_updated']) {
     assert.match(sql, new RegExp("'" + eventType + "'"))
   }
 })
 
 test('evidence object lifecycle migration adds verification state and private size cap', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
   assert.match(sql, /add column if not exists storage_path text unique/i)
   assert.match(sql, /upload_status in \('metadata_only','upload_pending','verified','rejected'\)/i)
   assert.match(sql, /file_size_limit = 6291456/i)
@@ -29,7 +29,7 @@ test('evidence object lifecycle migration adds verification state and private si
 
 
 test('evidence upload integrity labels stay within the core database constraint', async () => {
-  const core = await readFile(new URL('../supabase/migrations/20261220100000_forensicquery_core.sql', import.meta.url), 'utf8')
+  const core = await readFile(new URL('../../supabase/migrations/20261220100000_forensicquery_core.sql', import.meta.url), 'utf8')
   const uploadIntent = await readFile(new URL('../server/routes/evidence/upload-intent.js', import.meta.url), 'utf8')
   const finalize = await readFile(new URL('../server/routes/evidence/finalize.js', import.meta.url), 'utf8')
   assert.match(core, /integrity_label in \('Unverified','Pending review','Verified'\)/)
@@ -40,8 +40,8 @@ test('evidence upload integrity labels stay within the core database constraint'
 
 
 test('storage ownership survives evidence reassignment between investigations', async () => {
-  const security = await readFile(new URL('../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
-  const lifecycle = await readFile(new URL('../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
+  const security = await readFile(new URL('../../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
+  const lifecycle = await readFile(new URL('../../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
   for (const sql of [security, lifecycle]) {
     assert.match(sql, /e\.id::text = \(storage\.foldername\(name\)\)\[3\]/)
     assert.match(sql, /e\.owner_id = \(select auth\.uid\(\)\)/)
@@ -51,7 +51,7 @@ test('storage ownership survives evidence reassignment between investigations', 
 
 
 test('evidence Storage policies bind access to the exact registered object path and lifecycle', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
+  const sql = await readFile(new URL('../../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
   assert.match(sql, /e\.storage_path = name/)
   assert.match(sql, /e\.upload_status = 'upload_pending'/)
   assert.match(sql, /e\.archived_at is null/)

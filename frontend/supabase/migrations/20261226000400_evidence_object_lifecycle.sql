@@ -17,3 +17,16 @@ where id = 'forensic-evidence';
 
 -- The app uses a short-lived signed URL for one immutable, owner-scoped object path.
 -- Keep all object reads behind the existing owner + investigation + AAL2 policies.
+
+drop policy if exists "forensic_evidence_delete_own" on storage.objects;
+create policy "forensic_evidence_delete_own" on storage.objects
+for delete to authenticated using (
+  bucket_id = 'forensic-evidence'
+  and (storage.foldername(name))[1] = (select auth.uid()::text)
+  and exists (
+    select 1 from public.evidence_records e
+    where e.id::text = (storage.foldername(name))[3]
+      and e.owner_id = (select auth.uid())
+      and coalesce(e.investigation_id::text, 'unlinked') = (storage.foldername(name))[2]
+  )
+);

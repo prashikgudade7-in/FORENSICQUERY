@@ -119,8 +119,9 @@ function App({ user, onSignOut }) {
         item = await finalizeEvidenceUpload(intent.evidence.id)
         pendingUploadId = null
         try {
-          await processEvidence(item.id)
-          item = { ...item, processingStatus: 'processed' }
+          const processed = await processEvidence(item.id)
+          item = { ...item, processingStatus: 'processed', file: { ...item.file, extractedText: processed.extracted_text || '' } }
+          if (processed.no_text_found) processingNotice = 'No embedded text was found. Use OCR for supported scanned PDFs or images after confirming external processing.'
         } catch (processingError) {
           const unsupported = processingError.status === 415
           item = { ...item, processingStatus: unsupported ? 'unsupported' : 'failed' }
@@ -268,7 +269,7 @@ function App({ user, onSignOut }) {
     {preview && <div className="modal-backdrop preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setPreview(null); setPreviewUrl('') } }}>
       <section className="modal preview-dialog" role="dialog" aria-modal="true" aria-label={'Evidence preview: ' + preview.name} onMouseDown={event => event.stopPropagation()}>
         <div className="modal-top"><div><div className="section-kicker">PRIVATE EVIDENCE PREVIEW</div><h2>{preview.name}</h2><p className="preview-meta">{preview.file?.name || 'Evidence file'} · {preview.id}</p></div><button className="icon-btn" onClick={() => {setPreview(null);setPreviewUrl('')}} aria-label="Close preview"><X size={18}/></button></div>
-        <div className="preview-content">{previewBusy ? <p>Opening private preview…</p> : previewUrl && preview.file?.type === 'application/pdf' ? <iframe title={preview.name} src={previewUrl} sandbox="allow-same-origin"/> : previewUrl && preview.file?.type?.startsWith('image/') ? <img src={previewUrl} alt={preview.name}/> : previewUrl && preview.file?.type?.startsWith('audio/') ? <audio controls src={previewUrl}/> : previewUrl && preview.file?.type === 'video/mp4' ? <video controls src={previewUrl}/> : preview.file?.extractedText ? <pre>{preview.file.extractedText}</pre> : <p>No in-app preview is available for this file format. Download the original to inspect it.</p>}</div>
+        <div className="preview-content">{previewBusy ? <p>Opening private preview…</p> : previewUrl && (preview.file?.type === 'application/pdf' || preview.file?.type?.startsWith('text/') || ['application/json','application/xml'].includes(preview.file?.type)) ? <iframe title={preview.name} src={previewUrl} sandbox="allow-same-origin"/> : previewUrl && preview.file?.type?.startsWith('image/') ? <img src={previewUrl} alt={preview.name}/> : previewUrl && preview.file?.type?.startsWith('audio/') ? <audio controls src={previewUrl}/> : previewUrl && preview.file?.type === 'video/mp4' ? <video controls src={previewUrl}/> : preview.file?.extractedText ? <pre>{preview.file.extractedText}</pre> : <p>No in-app preview is available for this file format. Download the original to inspect it.</p>}</div>
         <div className="preview-footer"><span>Short-lived private link. Verify every transcription against the original.</span><button className="secondary-btn" onClick={async () => { try { const result = await getEvidenceDownload(preview.id); window.location.assign(result.download_url) } catch (error) { setNotice('Download failed: ' + error.message) } }}><Download size={14}/> Download original</button></div>
       </section>
     </div>}

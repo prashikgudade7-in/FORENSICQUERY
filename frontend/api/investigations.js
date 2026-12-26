@@ -1,8 +1,8 @@
 import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const categories = new Set(['Digital forensics','Cybersecurity','Fraud','Incident response','Other'])
-const statuses = new Set(['Active','On hold','Closed','Archived'])
+const categories = new Set(['Digital forensics','Document analysis','Timeline analysis','Incident review','Other'])
+const statuses = new Set(['Active','In review','Evidence pending','Closed'])
 function validateCase(input) {
   if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) return 'Title is required and must be 120 characters or fewer.'
   if (input.description != null && typeof input.description !== 'string') return 'Description must be text.'

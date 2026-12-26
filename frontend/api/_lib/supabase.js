@@ -24,7 +24,7 @@ export async function authenticate(req) {
   if (!response.ok) return { error: 'Session is invalid or expired. Sign in again.', status: 401 }
   const user = await response.json()
   if (!user?.id) return { error: 'Unable to identify the authenticated user.', status: 401 }
-  return { user, token, url, key }
+  return { user, token, url, key, refreshToken: readCookie(req, '__Host-fq_refresh') }
 }
 export async function databaseRequest(auth, table, { method='GET', query='', body, prefer='return=representation' }={}) {
   if (!new Set(['investigations','evidence_records','evidence_events']).has(table)) throw Object.assign(new Error('Unsupported data resource.'),{status:400})

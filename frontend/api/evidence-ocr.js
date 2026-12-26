@@ -32,9 +32,9 @@ async function runOcr(buffer, mime, fileName) {
   if (!response.ok || data.IsErroredOnProcessing) throw Object.assign(new Error('The OCR provider could not process this document.'), { status: response.status >= 500 ? 503 : 422 })
   const pages = (data.ParsedResults || []).map((page, index) => {
     const pageText = String(page.ParsedText || '').trim()
-    return pageText ? (mime === 'application/pdf' ? `[Page ${index + 1}]\\n${pageText}` : pageText) : ''
+    return pageText ? (mime === 'application/pdf' ? `[Page ${index + 1}]\n${pageText}` : pageText) : ''
   }).filter(Boolean)
-  return { text: pages.join('\\n\\n').slice(0, MAX_TEXT), method: 'ocr-space-engine-2', pageCount: (data.ParsedResults || []).length }
+  return { text: pages.join('\n\n').slice(0, MAX_TEXT), method: 'ocr-space-engine-2', pageCount: (data.ParsedResults || []).length }
 }
 
 export default async function handler(req, res) {
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
     if (!SUPPORTED.has(record.mime_type)) return reply(res, 415, { error: 'OCR supports PDF, JPEG, PNG and WebP files only.' })
     const buffer = await fetchStoredEvidence(auth, record.storage_path)
     const result = await runOcr(buffer, record.mime_type, record.file_name)
-    const cleanText = result.text.replace(/\\u0000/g, '').slice(0, MAX_TEXT)
+    const cleanText = result.text.replace(/\u0000/g, '').slice(0, MAX_TEXT)
     const status = cleanText ? 'ocr_completed' : 'ocr_no_text'
     await databaseRequest(auth, 'evidence_records', { method: 'PATCH', query: `id=eq.${encodeURIComponent(id)}&archived_at=is.null`, body: { ocr_text: cleanText, ocr_status: status, extraction_method: result.method, extraction_completed_at: new Date().toISOString() } })
     await databaseRequest(auth, 'evidence_events', { method: 'POST', body: { owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id, event_type: status, details: { method: result.method, characters: cleanText.length, pages: result.pageCount, source_sha256: record.sha256 || null, provider: 'OCR.space Engine 2' } } })

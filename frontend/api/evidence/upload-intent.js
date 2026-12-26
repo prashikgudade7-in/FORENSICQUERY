@@ -7,8 +7,15 @@ const MAX_BYTES = 6 * 1024 * 1024
 const mimeByExtension = {
   '.pdf':'application/pdf','.json':'application/json','.zip':'application/zip',
   '.txt':'text/plain','.log':'text/plain','.csv':'text/csv',
+  '.md':'text/markdown','.xml':'application/xml','.html':'text/html','.tsv':'text/tab-separated-values',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp',
   '.mp3':'audio/mpeg','.wav':'audio/wav','.mp4':'video/mp4',
+}
+const mimeAliases = {
+  '.zip': ['application/x-zip-compressed'],
+  '.md': ['text/plain'],
+  '.xml': ['text/xml'],
+  '.tsv': ['text/plain'],
 }
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -22,12 +29,12 @@ export default async function handler(req, res) {
   try {
     const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
     const name = typeof input.file_name === 'string' ? input.file_name.trim() : ''
-    const mime = typeof input.mime_type === 'string' ? input.mime_type.toLowerCase() : ''
+    const mime = typeof input.mime_type === 'string' ? input.mime_type.toLowerCase().split(';')[0].trim() : ''
     const size = Number(input.file_size)
     const extension = name.slice(name.lastIndexOf('.')).toLowerCase()
     if (!name || name.length > 255 || /[\\/\u0000-\u001f\u007f]/.test(name) || name === '.' || name === '..' ||
         !Number.isSafeInteger(size) || size < 1 || size > MAX_BYTES ||
-        !mimeByExtension[extension] || mimeByExtension[extension] !== mime) {
+        !mimeByExtension[extension] || (mime && mimeByExtension[extension] !== mime && !(mimeAliases[extension] || []).includes(mime))) {
       return reply(res, 400, { error: 'Invalid file metadata. Supported files must be between 1 byte and 6 MiB.' })
     }
     const investigationId = input.investigation_id || null
@@ -46,7 +53,7 @@ export default async function handler(req, res) {
         name: input.name.trim(), evidence_type: input.evidence_type || 'Other',
         source: typeof input.source === 'string' ? input.source.trim().slice(0, 500) : '',
         description: typeof input.description === 'string' ? input.description.trim().slice(0, 2000) : '',
-        file_name: name, file_size: size, mime_type: mime,
+        file_name: name, file_size: size, mime_type: mimeByExtension[extension],
         storage_path: path, upload_status: 'upload_pending', integrity_label: 'Pending review',
       },
     })

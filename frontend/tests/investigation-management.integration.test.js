@@ -11,9 +11,8 @@ const USER_ID = '11111111-1111-4111-8111-111111111111'
 const INVESTIGATION_ID = '22222222-2222-4222-8222-222222222222'
 const csrf = 'd'.repeat(64)
 const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
-function request() {
-  const body = { id: INVESTIGATION_ID }
-  return { method: 'DELETE', headers: {
+function request(method = 'DELETE', body = { id: INVESTIGATION_ID, title: 'Updated case', category: 'Digital forensics', status: 'Active', description: '' }) {
+  return { method, headers: {
     origin: 'http://localhost:5173', cookie: `fq_access=${token}; fq_csrf=${csrf}`,
     'x-csrf-token': csrf, 'content-length': String(JSON.stringify(body).length),
   }, body }
@@ -80,5 +79,22 @@ test('returns not found when RLS hides another account investigation', async () 
     const res = response()
     await handler(request(), res)
     assert.equal(res.statusCode, 404)
+  } finally { globalThis.fetch = oldFetch }
+})
+
+
+test('returns not found when RLS hides an investigation update', async () => {
+  const oldFetch = globalThis.fetch
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/investigations?') && options.method === 'PATCH') return json([])
+    throw new Error('Audit must not be written for an absent record.')
+  }
+  try {
+    const res = response()
+    await handler(request('PATCH'), res)
+    assert.equal(res.statusCode, 404)
+    assert.match(res.body.error, /not found/i)
   } finally { globalThis.fetch = oldFetch }
 })

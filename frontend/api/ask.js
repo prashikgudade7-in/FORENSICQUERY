@@ -17,14 +17,14 @@ export default async function handler(req, res) {
       method: 'POST',
       body: { p_query: question, p_limit: 8 },
     })
-    await Promise.all((results || []).map(row => databaseRequest(auth, 'evidence_events', {
-      method: 'POST',
-      body: {
+    try {
+      const auditRows = (results || []).map(row => ({
         owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: row.evidence_id,
         event_type: 'viewed',
         details: { note: 'Evidence excerpt returned by source-retrieval Q&A.', question_length: question.length },
-      },
-    }).catch(() => null)))
+      }))
+      if (auditRows.length) await databaseRequest(auth, 'evidence_events', { method: 'POST', body: auditRows })
+    } catch { /* Retrieval remains available if audit storage is temporarily unavailable. */ }
     const sources = (results || []).map(row => ({
       id: row.evidence_id,
       name: row.evidence_name,

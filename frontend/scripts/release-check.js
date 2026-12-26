@@ -90,7 +90,7 @@ export async function collectReleaseStatus(root = repoRoot) {
   try { envExample = await readFile(path.join(frontend, '.env.example'), 'utf8') }
   catch { envExample = '' }
   for (const name of ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'APP_ORIGIN', 'OCR_SPACE_API_KEY', 'AI_GATEWAY_ENABLED']) {
-    if (!new RegExp(`^\\s*${name}=", 'm').test(envExample)) errors.push(`Missing ${name} in frontend/.env.example`)
+    if (!new RegExp(`^\\s*${name}=`, 'm').test(envExample)) errors.push(`Missing ${name} in frontend/.env.example`)
   }
 
   const clientFiles = await walk(path.join(frontend, 'src'))

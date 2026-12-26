@@ -97,3 +97,25 @@ test('requires explicit external-processing consent before reading the private f
     assert.equal(evidenceRead, false)
   } finally { globalThis.fetch = oldFetch }
 })
+
+
+test('rejects oversized OCR provider responses before storing extracted text', async () => {
+  const oldFetch = globalThis.fetch
+  let databaseUpdate = false
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
+    if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
+    if (String(url).includes('/rest/v1/evidence_records?') && options.method === 'GET') return json([record()])
+    if (String(url).includes('/storage/v1/object/authenticated/')) return new Response(Buffer.from('%PDF-1.7 test'))
+    if (String(url).includes('api.ocr.space/parse/image')) return new Response('x'.repeat(2 * 1024 * 1024 + 1))
+    if (String(url).includes('/rest/v1/evidence_records?') && options.method === 'PATCH') databaseUpdate = true
+    throw new Error('Oversized OCR response must not be stored.')
+  }
+  try {
+    const res = response()
+    await handler(request(), res)
+    assert.equal(res.statusCode, 503)
+    assert.match(res.body.error, /oversized response/i)
+    assert.equal(databaseUpdate, false)
+  } finally { globalThis.fetch = oldFetch }
+})

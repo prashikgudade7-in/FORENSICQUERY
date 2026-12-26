@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root{font-family:'DM Sans', 'Segoe UI',sans-serif;color-scheme:dark;--bg:#0b1220;--sidebar:#0d1626;--surface:#111c2d;--surface2:#152237;--surface3:#1b2a40;--text:#e8eef8;--muted:#91a0b6;--muted2:#6f8099;--border:#24334a;--accent:#4b8df8;--accent2:#77aaff;--green:#43c69a;--amber:#e6ae58;--violet:#a68bfa;--shadow:0 14px 36px rgba(0,0,0,.13)}
 :root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--sidebar:#fff;--surface:#fff;--surface2:#f6f8fc;--surface3:#edf2f8;--text:#172338;--muted:#68778d;--muted2:#8794a8;--border:#e1e7f0;--accent:#2768d8;--accent2:#4a82e6;--green:#168b68;--amber:#b7791f;--violet:#7956d8;--shadow:0 12px 30px rgba(26,49,83,.055)}
@@ -51,7 +51,7 @@
    FORENSICQUERY / Editorial intelligence interface
    Refined hierarchy, readable density, responsive workspace.
    ───────────────────────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
 :root{
   font-family:Inter,ui-sans-serif,system-ui,sans-serif;
   --bg:#0a0e14;--sidebar:#0d131b;--surface:#111923;--surface2:#17222e;--surface3:#1c2a38;

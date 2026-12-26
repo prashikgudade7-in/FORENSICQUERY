@@ -2,6 +2,20 @@ import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } fro
 
 const hashPattern = /^[a-f0-9]{64}$/i
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const allowedMime = new Set(['application/pdf','text/plain','text/csv','application/json','image/jpeg','image/png','image/webp','audio/wav','audio/mpeg','video/mp4','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+const allowedExtensions = new Set(['.pdf','.txt','.csv','.json','.jpg','.jpeg','.png','.webp','.wav','.mp3','.mp4','.zip','.docx','.xlsx'])
+const maxFileSize = 50 * 1024 * 1024
+function validateFile(input) {
+  if (!input.file_name) return null
+  if (typeof input.file_name !== 'string' || input.file_name.length > 255 || /[\\/\\\\\\x00-\\x1f]/.test(input.file_name) || input.file_name === '.' || input.file_name === '..') return 'Invalid file name.'
+  const extension = input.file_name.slice(input.file_name.lastIndexOf('.')).toLowerCase()
+  if (!allowedExtensions.has(extension)) return 'This file extension is not supported.'
+  if (!allowedMime.has(input.mime_type)) return 'This file type is not supported.'
+  if (!Number.isSafeInteger(input.file_size) || input.file_size < 1 || input.file_size > maxFileSize) return 'File size must be between 1 byte and 50 MB.'
+  if (input.sha256 && !hashPattern.test(input.sha256)) return 'SHA-256 must be a 64-character hexadecimal digest.'
+  return null
+}
+function validCaseId(value) { return value == null || value === '' || idPattern.test(value) }
 
 async function addEvent(auth, evidenceId, eventType, details = {}) {
   return databaseRequest(auth, 'evidence_events', {
@@ -39,6 +53,10 @@ export default async function handler(req, res) {
     if (req.method === 'PATCH') {
       if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) return reply(res, 400, { error: 'Evidence name is required and must be 160 characters or fewer.' })
       if (input.sha256 && !hashPattern.test(input.sha256)) return reply(res, 400, { error: 'SHA-256 must be a 64-character hexadecimal digest.' })
+    if (!validCaseId(input.investigation_id)) return reply(res, 400, { error: 'A valid investigation id is required.' })
+    const fileError = validateFile(input); if (fileError) return reply(res, 400, { error: fileError })
+      if (!validCaseId(input.investigation_id)) return reply(res, 400, { error: 'A valid investigation id is required.' })
+      const fileError = validateFile(input); if (fileError) return reply(res, 400, { error: fileError })
       const rows = await databaseRequest(auth, 'evidence_records', {
         method: 'PATCH',
         query: `id=eq.${encodeURIComponent(input.id)}&archived_at=is.null`,

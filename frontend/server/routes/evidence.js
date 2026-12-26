@@ -117,13 +117,22 @@ export default async function handler(req, res) {
       return reply(res, 200, { evidence: rows[0], audit_recorded: auditRecorded })
     }
 
-    const rows = await databaseRequest(auth, 'evidence_records', {
+    const rows = await databaseRequest(auth, 'rpc/register_evidence_with_event', {
       method: 'POST',
-      body: { ...metadata, owner_id: auth.user.id, integrity_label: 'Unverified' },
+      body: {
+        p_investigation_id: metadata.investigation_id,
+        p_name: metadata.name,
+        p_evidence_type: metadata.evidence_type,
+        p_source: metadata.source,
+        p_description: metadata.description,
+        p_sha256: null,
+        p_file_name: null,
+        p_file_size: null,
+        p_mime_type: null,
+      },
     })
-    const evidence = rows?.[0]
-    const auditRecorded = evidence ? await addEvent(auth, evidence.id, 'registered', { note: 'Evidence metadata registered through FORENSICQUERY API.' }) : false
-    return reply(res, 201, { evidence, audit_recorded: auditRecorded })
+    const evidence = rows?.[0] || null
+    return reply(res, 201, { evidence, audit_recorded: Boolean(evidence) })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))
   }

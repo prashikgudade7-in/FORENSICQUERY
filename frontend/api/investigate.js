@@ -83,6 +83,24 @@ function lineRecords(records, ids) {
   })).filter(row => row.text))
 }
 
+function validateCitations(answer, records) {
+  let valid = 0
+  let invalid = 0
+  const known = new Map(records.map(record => [record.id, record.text.split(/\\r?\\n/)]))
+  const checked = answer.replace(/\\[([^\\],]+),\\s*line\\s*(\\d+)\\]/gi, (citation, rawId, rawLine) => {
+    const id = rawId.trim()
+    const line = Number(rawLine)
+    const lines = known.get(id)
+    if (lines && Number.isInteger(line) && line > 0 && line <= lines.length && lines[line - 1]?.trim()) {
+      valid += 1
+      return citation
+    }
+    invalid += 1
+    return '[citation could not be validated]'
+  })
+  return { answer: checked, valid, invalid }
+}
+
 function executeTool(name, args, records) {
   if (name === 'search_evidence') {
     const terms = String(args.query || '').toLowerCase().split(/\s+/).filter(term => term.length > 1)
@@ -176,9 +194,15 @@ export default async function handler(req, res) {
       const parts = candidate?.content?.parts || []
       const calls = parts.filter(part => part.functionCall?.name)
       if (!calls.length) {
-        const answer = parts.filter(part => typeof part.text === 'string').map(part => part.text).join('\n').trim()
+        const answer = parts.filter(part => typeof part.text === 'string').map(part => part.text).join('\\n').trim()
         if (!answer) return reply(res, 502, { error: 'The AI agent returned no usable response.' })
-        return reply(res, 200, { answer, trace, model: MODEL, evidence_count: records.length })
+        const citationCheck = validateCitations(answer, records)
+        const safeAnswer = citationCheck.invalid
+          ? `${citationCheck.answer}\\n\\nCitation check: ${citationCheck.invalid} reference(s) could not be matched to the supplied evidence and were flagged. Verify all remaining citations against the original material.`
+          : citationCheck.valid
+            ? `${citationCheck.answer}\\n\\nCitation check: ${citationCheck.valid} source reference(s) matched an available evidence ID and line number. Relevance still requires human review.`
+            : `${citationCheck.answer}\\n\\nNo source-line citations were validated. Treat factual statements as unverified.`
+        return reply(res, 200, { answer: safeAnswer, trace, model: MODEL, evidence_count: records.length, citation_check: { valid: citationCheck.valid, invalid: citationCheck.invalid } })
       }
 
       contents.push(candidate.content)

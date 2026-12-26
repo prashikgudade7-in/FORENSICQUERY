@@ -90,3 +90,17 @@ test('audit API merges evidence and investigation events chronologically', async
   assert.match(api, /databaseRequest\(auth, 'investigation_events'/)
   assert.match(api, /new Date\(b\.created_at\) - new Date\(a\.created_at\)/)
 })
+
+test('indexed search endpoint delegates parameterized query to owner-scoped RPC', async () => {
+  const api = await readFile(new URL('../api/evidence/search.js', import.meta.url), 'utf8')
+  assert.match(api, /query\.length < 2 \|\| query\.length > 300/)
+  assert.match(api, /databaseRequest\(auth, 'rpc\/search_evidence'/)
+  assert.match(api, /p_query: query/)
+})
+
+test('evidence vault connects its search input to the indexed search endpoint', async () => {
+  const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  assert.match(app, /searchEvidence\(query\.trim\(\)\)/)
+  assert.match(app, /INDEXED DOCUMENT SEARCH/)
+  assert.match(app, /result\.snippet/)
+})

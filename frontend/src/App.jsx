@@ -93,7 +93,7 @@ function App({ user, onSignOut }) {
     } catch (error) { setNotice('Save failed: ' + error.message) }
   }
   const deleteCase = async (item) => {
-    if (!confirm('Delete "' + item.title + '"? This is allowed only after every linked evidence record has been reassigned or removed.')) return
+    if (!confirm('Delete "' + item.title + '"? This is allowed only after every linked evidence record has been reassigned or unlinked.')) return
     try {
       const result = await deleteInvestigation(item.id)
       setStore(s => ({ ...s, cases: s.cases.filter(c => c.id !== item.id) }))
@@ -138,7 +138,7 @@ function App({ user, onSignOut }) {
     try {
       const result = await archiveEvidence(item.id)
       setStore(s => ({ ...s, evidence: s.evidence.filter(e => e.id !== item.id) }))
-      setNotice(result.audit_recorded ? 'Evidence archived; audit history retained' : 'Evidence archived, but its audit event could not be recorded')
+      setNotice(!result.storage_deleted ? 'Evidence archived, but private file cleanup failed and needs administrator review' : (result.audit_recorded ? 'Evidence archived; audit history retained' : 'Evidence archived, but its audit event could not be recorded'))
     } catch (error) { setNotice('Archive failed: ' + error.message) }
   }
   const ask = async () => {

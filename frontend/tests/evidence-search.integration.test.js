@@ -7,7 +7,7 @@ process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
 const { default: handler } = await import('../server/routes/evidence/search.js')
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
-const result = { evidence_id: '22222222-2222-4222-8222-222222222222', evidence_name: 'Access log', file_name: 'access.log', snippet: 'login [[failed]] for alice', relevance: 0.9 }
+const result = { evidence_id: '22222222-2222-4222-8222-222222222222', evidence_name: 'Access log', file_name: 'access.log', snippet: 'login [[failed]] for alice', relevance: 0.9, line_number: 12, extraction_method: 'native' }
 function request(q) { return { method: 'GET', headers: { cookie: `fq_access=${token}` }, query: { q } } }
 function response() { return { statusCode: 200, headers: {}, setHeader(k,v){this.headers[k]=v}, status(c){this.statusCode=c;return this}, json(body){this.body=body;return this} } }
 const json = value => new Response(JSON.stringify(value), { status: 200 })
@@ -27,6 +27,8 @@ test('full-text search returns indexed excerpts and writes batched access audit'
     await handler(request('login failed'), res)
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.results[0].evidence_id, result.evidence_id)
+    assert.equal(res.body.results[0].line_number, 12)
+    assert.equal(res.body.results[0].extraction_method, 'native')
     assert.equal(auditRows.length, 1)
     assert.equal(auditRows[0].event_type, 'viewed')
     assert.equal(auditRows[0].details.query_length, 'login failed'.length)

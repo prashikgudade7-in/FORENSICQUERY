@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { extractEvidenceText } from './_lib/extract-text.js'
 import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 
 export const config = { api: { bodyParser: false } }
@@ -86,6 +87,8 @@ export default async function handler(req, res) {
     const buffer = await readLimited(req)
     if (!validContent(buffer, ext)) return reply(res, 415, { error: 'File content does not match the declared file type or is not valid UTF-8 text.' })
     const sha256 = createHash('sha256').update(buffer).digest('hex')
+    let extraction = { text: '', status: 'not_supported', format: ext }
+    try { extraction = extractEvidenceText(buffer, ext) } catch { extraction = { text: '', status: 'extraction_failed', format: ext } }
     const path = `${auth.user.id}/${id}/${randomUUID()}-${fileName}`
     await storageRequest(auth, `object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, {
       method: 'POST',
@@ -95,7 +98,7 @@ export default async function handler(req, res) {
     const updated = await databaseRequest(auth, 'evidence_records', {
       method: 'PATCH',
       query: `id=eq.${encodeURIComponent(id)}&archived_at=is.null`,
-      body: { storage_path: path, sha256, file_name: fileName, file_size: buffer.length, mime_type: mime, extracted_text: ['.txt','.log','.csv','.json'].includes(ext) ? buffer.toString('utf8').slice(0, 200000) : null, updated_at: new Date().toISOString() },
+      body: { storage_path: path, sha256, file_name: fileName, file_size: buffer.length, mime_type: mime, extracted_text: extraction.text || null, updated_at: new Date().toISOString() },
     })
     if (!updated?.[0]) {
       await storageRequest(auth, `object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' }).catch(() => {})
@@ -103,9 +106,9 @@ export default async function handler(req, res) {
     }
     await databaseRequest(auth, 'evidence_events', { method: 'POST', body: {
       owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id, event_type: 'file_uploaded',
-      details: { file_name: fileName, file_size: buffer.length, mime_type: mime, sha256 },
+      details: { file_name: fileName, file_size: buffer.length, mime_type: mime, sha256, extraction_status: extraction.status, extracted_characters: extraction.text.length },
     } })
-    return reply(res, 201, { file: { name: fileName, size: buffer.length, type: mime, sha256, storagePath: path } })
+    return reply(res, 201, { file: { name: fileName, size: buffer.length, type: mime, sha256, storagePath: path, extractedText: extraction.text, extractionStatus: extraction.status, extractedCharacters: extraction.text.length } })
   } catch (error) {
     return reply(res, error.status || 500, safeError(error))
   }

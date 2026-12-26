@@ -1,9 +1,11 @@
-import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../../_lib/supabase.js'
+import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from '../../_lib/supabase.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
   const auth = await authenticate(req)
   if (auth.error) return reply(res, auth.status, { error: auth.error })
+  const limited = await enforceActionRateLimit(req, auth, 'report', res)
+  if (limited) return limited
   const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
   const counts = ['investigation_count','evidence_count','timeline_count','contradiction_count']
   if (counts.some(key => !Number.isSafeInteger(input[key]) || input[key] < 0 || input[key] > 1000)) {

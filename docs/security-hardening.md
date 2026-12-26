@@ -11,7 +11,7 @@
 - Evidence storage is private. Uploads use short-lived signed URLs; the server re-reads uploaded bytes, enforces a 6 MiB cap, checks allowlisted signatures/text encodings, and calculates SHA-256 before marking a file verified.
 - Verified files can be downloaded through short-lived signed URLs. Verified objects are immutable in the application workflow; replacing a file requires a new evidence record.
 - TXT, LOG, CSV and JSON content can be extracted (up to 50,000 characters per file) and indexed with PostgreSQL full-text search.
-- Search and Q&A use owner-scoped database retrieval and return source identifiers, excerpts and hashes. The current Q&A mode is retrieval-based, not generative AI.
+- Search and Q&A use owner-scoped database retrieval and return source identifiers, excerpts and hashes. Optional Vercel AI Gateway generation is disabled by default; when explicitly enabled, only retrieved excerpts are sent to the configured model and the output must cite IDs in the retrieved source set.
 - Timeline extraction and opposite-status contradiction candidates are deterministic heuristics. They include evidence IDs and line references and are labelled for manual review.
 - Evidence and investigation audit events are append-only for normal authenticated users. They are not tamper-proof against database/project administrators.
 - Request bodies are size-limited; API errors are generalised; responses use no-store and basic browser security headers; frontend source maps are disabled.
@@ -45,5 +45,5 @@ Enable TOTP verification and configure Supabase Auth email confirmation, redirec
 ## Operational requirements
 
 - Rotate any credentials that were ever committed or shared.
-- Keep all AI/provider keys server-side if an AI provider is introduced. Do not send evidence content to an external model without an explicit privacy and data-processing decision.
+- AI Gateway configuration is opt-in: set `AI_GATEWAY_ENABLED=true`, choose an exact `AI_GATEWAY_MODEL` from the live model catalog, and provide `AI_GATEWAY_API_KEY` or use Vercel OIDC. Only excerpts are sent, but excerpts may still contain sensitive information; review provider data terms and obtain the necessary authorization before enabling. No live model call or credit spend has been performed.
 - Enable provider-side authentication protections, monitor audit and storage behavior, and define retention and incident-response policies before public use.

@@ -44,7 +44,7 @@ export default async function handler(req, res) {
     if (!(await consumeRateLimit(auth, 'evidence'))) { res.setHeader('Retry-After', '60'); return reply(res, 429, { error: 'Too many requests. Please wait one minute.' }) }
     if (req.method === 'GET') {
       const [factors, assurance] = await Promise.all([authCall(auth, 'factors'), authCall(auth, 'aal')])
-      return reply(res, 200, { factors: factors.all || [], currentLevel: assurance.currentLevel || 'aal1', nextLevel: assurance.nextLevel || 'aal1' })
+      return reply(res, 200, { factors: factors.all || [...(factors.totp || []), ...(factors.phone || [])], currentLevel: assurance.currentLevel || 'aal1', nextLevel: assurance.nextLevel || 'aal1' })
     }
     const action = String(req.body?.action || '')
     const factorId = String(req.body?.factorId || '')

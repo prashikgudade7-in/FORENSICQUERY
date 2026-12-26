@@ -17,7 +17,7 @@ async function request(path,method='GET',body,retried=false){
   return payload
 }
 const mapInvestigation=row=>({id:row.id,title:row.title,type:row.category,status:row.status,description:row.description||'',createdAt:row.created_at,updatedAt:row.updated_at})
-const mapEvidence=row=>({id:row.id,caseId:row.investigation_id||'',name:row.name,type:row.evidence_type,source:row.source||'',description:row.description||'',integrity:row.integrity_label||'Unverified',createdAt:row.created_at,updatedAt:row.updated_at,file:row.file_name?{name:row.file_name,size:row.file_size||0,type:row.mime_type||'',sha256:row.sha256||'',storagePath:row.storage_path||'',hashedAt:row.created_at}:null})
+const mapEvidence=row=>({id:row.id,caseId:row.investigation_id||'',name:row.name,type:row.evidence_type,source:row.source||'',description:row.description||'',integrity:row.integrity_label||'Unverified',createdAt:row.created_at,updatedAt:row.updated_at,file:row.file_name?{name:row.file_name,size:row.file_size||0,type:row.mime_type||'',sha256:row.sha256||'',storagePath:row.storage_path||'',extractedText:row.extracted_text||'',hashedAt:row.created_at}:null})
 export async function loadWorkspace(){
   const [cases,evidence]=await Promise.all([request('/api/investigations'),request('/api/evidence')])
   return {cases:(cases.investigations||[]).map(mapInvestigation),evidence:(evidence.evidence||[]).map(mapEvidence)}

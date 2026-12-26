@@ -1,9 +1,10 @@
 import { authenticate, databaseRequest, enforceActionRateLimit, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
 import { readEvidenceResponse, MAX_EVIDENCE_BYTES } from '../_lib/evidence-file.js'
+import { extractEvidenceText } from '../_lib/extract-text.js'
 
 const BUCKET = 'forensic-evidence'
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const supported = new Set(['.txt', '.log', '.csv', '.json', '.md', '.xml', '.html', '.tsv'])
+const supported = new Set(['.txt', '.log', '.csv', '.json', '.md', '.xml', '.html', '.tsv', '.pdf', '.docx', '.xlsx'])
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
@@ -47,24 +48,25 @@ export default async function handler(req, res) {
     })
     if (!response.ok) throw new Error('Verified evidence object could not be retrieved.')
     const bytes = await readEvidenceResponse(response, MAX_EVIDENCE_BYTES)
-    let extracted
+    let extraction
     try {
-      extracted = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      extraction = extractEvidenceText(bytes, extension)
     } catch {
-      throw new Error('The document is not valid UTF-8 text.')
+      throw new Error('The document could not be safely parsed within the configured extraction limits.')
     }
-    if (extracted.includes('\u0000')) throw new Error('The document contains unsupported binary content.')
+    const extracted = String(extraction.text || '')
+    if (extracted.includes('\\u0000')) throw new Error('The document contains unsupported binary content.')
     if (extension === '.json') {
       try { JSON.parse(extracted) } catch { throw new Error('The JSON document is malformed.') }
     }
-    const normalized = extracted.replace(/\r\n?/g, '\n').slice(0, 50000)
-    const wasTruncated = extracted.length > normalized.length
+    const normalized = extracted.replace(/\\r\\n?/g, '\\n').slice(0, 50000)
+    const wasTruncated = Boolean(extraction.truncated) || extracted.length > normalized.length
     const updated = await databaseRequest(auth, 'evidence_records', {
       method: 'PATCH', query: `id=eq.${id}&upload_status=eq.verified`,
       body: {
         extracted_text: normalized,
         processing_status: 'processed',
-        processing_error: wasTruncated ? 'Text extraction was capped at 50,000 characters for indexing.' : null,
+        processing_error: wasTruncated ? 'Text extraction was capped at 50,000 characters for indexing.' : (!normalized.trim() ? 'No readable text was extracted. For scanned PDFs or images, use the OCR action.' : null),
         processed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },
@@ -81,7 +83,7 @@ export default async function handler(req, res) {
         },
       })
     } catch { auditRecorded = false }
-    return reply(res, 200, { success: true, processing_status: 'processed', characters: normalized.length, truncated: wasTruncated, audit_recorded: auditRecorded })
+    return reply(res, 200, { success: true, processing_status: 'processed', characters: normalized.length, truncated: wasTruncated, no_text_found: !normalized.trim(), format: extraction.format, audit_recorded: auditRecorded })
   } catch (error) {
     const id = req.body?.id
     if (idPattern.test(id || '')) {

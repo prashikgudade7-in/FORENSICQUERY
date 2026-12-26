@@ -157,32 +157,41 @@ function App({ user, onSignOut }) {
   const filteredEvidence = store.evidence.filter(e => `${e.id} ${e.name} ${e.type} ${e.source}`.toLowerCase().includes(query.toLowerCase()))
   const metrics = [{ icon: BriefcaseBusiness, label: 'Investigations', value: store.cases.length }, { icon: Archive, label: 'Evidence records', value: store.evidence.length }, { icon: FileSearch, label: 'AI queries this session', value: chat.filter(m => m.role === 'user').length }, { icon: AlertTriangle, label: 'Unverified records', value: store.evidence.filter(e => e.integrity !== 'Verified').length }]
   const heading = { Overview: 'Investigation overview', Investigations: 'Investigations', 'Evidence vault': 'Evidence vault', 'AI investigation': 'AI investigation', Analysis: 'Evidence analysis', Reports: 'Investigation reports', Settings: 'Workspace settings' }[active]
-  const printReport = async () => {
-    try {
-      const result = await recordReportGeneration({
-        investigation_count: store.cases.length,
-        evidence_count: store.evidence.length,
-        timeline_count: analysis.timeline.length,
-        contradiction_count: analysis.contradictions.length,
-      })
-      if (result.event) {
-        setStore(s => ({
-          ...s,
-          activity: [{
-            id: result.event.id, title: 'Report generated',
-            detail: 'Investigation register report prepared.',
-            time: result.event.created_at, evidenceId: null,
-            investigationId: null, actorId: result.event.actor_id,
-          }, ...s.activity].slice(0, 100),
-        }))
-      }
-    } catch (error) {
-      setNotice('Report is ready, but its audit event could not be recorded: ' + error.message)
+  const auditReportExport = async (reportType) => {
+    const result = await recordReportGeneration({
+      investigation_count: store.cases.length,
+      evidence_count: store.evidence.length,
+      timeline_count: analysis.timeline.length,
+      contradiction_count: analysis.contradictions.length,
+      report_type: reportType,
+    })
+    if (result.event) {
+      setStore(s => ({
+        ...s,
+        activity: [{
+          id: result.event.id, title: 'Report generated',
+          detail: reportType === 'json' ? 'Workspace JSON export prepared.' : 'Investigation register report prepared.',
+          time: result.event.created_at, evidenceId: null,
+          investigationId: null, actorId: result.event.actor_id,
+        }, ...s.activity].slice(0, 100),
+      }))
     }
+  }
+  const printReport = async () => {
+    try { await auditReportExport('print') }
+    catch (error) { setNotice('Report is ready, but its audit event could not be recorded: ' + error.message) }
     window.print()
   }
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify({ ...store, analysis }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'forensicquery-workspace-export.json'; a.click(); URL.revokeObjectURL(url)
+  const exportData = async () => {
+    try { await auditReportExport('json') }
+    catch (error) { setNotice('JSON export is ready, but its audit event could not be recorded: ' + error.message) }
+    const blob = new Blob([JSON.stringify({ ...store, analysis }, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'forensicquery-workspace-export.json'
+    a.click()
+    URL.revokeObjectURL(url)
   }
   return <div className="app-shell">
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>

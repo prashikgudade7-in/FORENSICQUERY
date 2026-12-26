@@ -7,6 +7,9 @@ import evidenceFinalize from '../server/routes/evidence/finalize.js'
 import evidenceProcess from '../server/routes/evidence/process.js'
 import evidenceSearch from '../server/routes/evidence/search.js'
 import evidenceUploadIntent from '../server/routes/evidence/upload-intent.js'
+import evidenceOcr from '../server/routes/evidence/ocr.js'
+import evidenceVerify from '../server/routes/evidence/verify.js'
+import evidenceChainVerify from '../server/routes/evidence/chain-verify.js'
 import ask from '../server/routes/ask.js'
 import audit from '../server/routes/audit.js'
 import timeline from '../server/routes/analysis/timeline.js'
@@ -27,6 +30,9 @@ const routes = new Map([
   ['evidence/process', evidenceProcess],
   ['evidence/search', evidenceSearch],
   ['evidence/upload-intent', evidenceUploadIntent],
+  ['evidence/ocr', evidenceOcr],
+  ['evidence/verify', evidenceVerify],
+  ['evidence/chain-verify', evidenceChainVerify],
   ['ask', ask],
   ['audit', audit],
   ['analysis/timeline', timeline],

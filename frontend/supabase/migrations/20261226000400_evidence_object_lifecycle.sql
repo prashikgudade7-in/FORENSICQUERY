@@ -29,3 +29,50 @@ for delete to authenticated using (
       and e.owner_id = (select auth.uid())
   )
 );
+
+
+-- Bind every Storage object to the exact path registered on its evidence row.
+-- Reassignment does not change storage_path, so existing files remain accessible
+-- to their owner without relying on the current investigation_id.
+drop policy if exists "forensic_evidence_read_own" on storage.objects;
+create policy "forensic_evidence_read_own" on storage.objects
+for select to authenticated using (
+  bucket_id = 'forensic-evidence'
+  and (storage.foldername(name))[1] = (select auth.uid()::text)
+  and exists (
+    select 1 from public.evidence_records e
+    where e.id::text = (storage.foldername(name))[3]
+      and e.owner_id = (select auth.uid())
+      and e.storage_path = name
+      and e.archived_at is null
+      and e.upload_status in ('upload_pending','verified')
+  )
+);
+
+drop policy if exists "forensic_evidence_upload_own" on storage.objects;
+create policy "forensic_evidence_upload_own" on storage.objects
+for insert to authenticated with check (
+  bucket_id = 'forensic-evidence'
+  and (storage.foldername(name))[1] = (select auth.uid()::text)
+  and exists (
+    select 1 from public.evidence_records e
+    where e.id::text = (storage.foldername(name))[3]
+      and e.owner_id = (select auth.uid())
+      and e.storage_path = name
+      and e.archived_at is null
+      and e.upload_status = 'upload_pending'
+  )
+);
+
+drop policy if exists "forensic_evidence_delete_own" on storage.objects;
+create policy "forensic_evidence_delete_own" on storage.objects
+for delete to authenticated using (
+  bucket_id = 'forensic-evidence'
+  and (storage.foldername(name))[1] = (select auth.uid()::text)
+  and exists (
+    select 1 from public.evidence_records e
+    where e.id::text = (storage.foldername(name))[3]
+      and e.owner_id = (select auth.uid())
+      and e.storage_path = name
+  )
+);

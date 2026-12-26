@@ -71,7 +71,7 @@ export default async function handler(req, res) {
     if (!signed.ok || !signedData?.token) {
       await databaseRequest(auth, 'evidence_records', {
         method: 'PATCH', query: `id=eq.${evidenceId}`,
-        body: { upload_status: 'rejected', integrity_label: 'Upload authorization failed' },
+        body: { upload_status: 'rejected', integrity_label: 'Unverified' },
       }).catch(() => {})
       return reply(res, 503, { error: 'Secure upload authorization could not be created.' })
     }

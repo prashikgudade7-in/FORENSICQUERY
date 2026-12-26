@@ -123,10 +123,10 @@ function extractPdf(buffer) {
 export function extractEvidenceText(buffer, ext) {
   if (!Buffer.isBuffer(buffer)) throw new TypeError('Evidence content must be a Buffer.')
   let text = ''
-  if (['.txt', '.log', '.csv', '.json'].includes(ext)) text = decoder.decode(buffer)
+  if (['.txt', '.log', '.csv', '.json', '.md', '.xml', '.html', '.tsv'].includes(ext)) text = decoder.decode(buffer)
   else if (ext === '.docx' || ext === '.xlsx') text = extractOffice(buffer, ext)
   else if (ext === '.pdf') text = extractPdf(buffer)
   else return { text: '', status: 'not_supported', format: ext }
   text = text.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').slice(0, MAX_EXTRACTED)
-  return { text, status: text.trim() ? 'extracted' : 'no_text_found', format: ext }
+  return { text, status: text.trim() ? 'extracted' : 'no_text_found', format: ext, truncated: false }
 }

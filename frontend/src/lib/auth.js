@@ -17,7 +17,13 @@ export const authConfigured = true
 export async function restoreSession() {
   const data = await api('/api/auth')
   currentUser = data.user || null
-  return currentUser ? { user: currentUser } : null
+  if (!currentUser) return null
+  const assurance = await api('/api/mfa')
+  if (assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2') {
+    try { await api('/api/auth', { action: 'logout' }) } finally { currentUser = null }
+    return null
+  }
+  return { user: currentUser }
 }
 export async function signIn(email, password) {
   const data = await api('/api/auth', { action: 'signin', email: email.trim().toLowerCase(), password })

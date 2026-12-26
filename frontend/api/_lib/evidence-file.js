@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { TextDecoder } from 'node:util'
 
 export const MAX_EVIDENCE_BYTES = 6 * 1024 * 1024
 
@@ -23,7 +24,12 @@ const mimeByExtension = {
 }
 
 function validUtf8(bytes) {
-  return Buffer.from(bytes).toString('utf8').includes('\uFFFD') === false
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // Read untrusted Storage responses incrementally; never buffer beyond the configured cap.

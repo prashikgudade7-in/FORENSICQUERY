@@ -16,21 +16,8 @@ const NAV = [
   { label: 'Analysis', icon: Activity },
   { label: 'Reports', icon: FileText },
 ]
-const KEY = 'forensicquery-v1'
-const uid = () => crypto.randomUUID?.() || `fq-${Date.now()}-${Math.random().toString(16).slice(2)}`
 const now = () => new Date().toISOString()
-const initialCases = [
-  { id: 'FQ-2026-014', title: 'Northbridge Data Incident', type: 'Digital forensics', status: 'In review', description: 'Review of a fictional data-access incident and related system records.', createdAt: now(), updatedAt: now() },
-  { id: 'FQ-2026-013', title: 'Project Meridian', type: 'Document analysis', status: 'Active', description: 'Synthetic document review exercise.', createdAt: now(), updatedAt: now() },
-  { id: 'FQ-2026-011', title: 'Warehouse Access Review', type: 'Timeline analysis', status: 'Evidence pending', description: 'Fictional access-log timeline exercise.', createdAt: now(), updatedAt: now() },
-]
-function loadStore() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null')
-    return saved || { cases: initialCases, evidence: [], activity: [], conversations: [] }
-  } catch { return { cases: initialCases, evidence: [], activity: [], conversations: [] } }
-}
-function saveStore(data) { localStorage.setItem(KEY, JSON.stringify(data)) }
+try { localStorage.removeItem('forensicquery-v1') } catch {}
 function stamp() { return new Date().toLocaleString() }
 async function sha256File(file) {
   if (!globalThis.crypto?.subtle) throw new Error('Secure browser cryptography is unavailable. Open the app over HTTPS or localhost.')
@@ -65,14 +52,11 @@ function App({ user, onSignOut }) {
   const [chat, setChat] = useState([])
   const [notice, setNotice] = useState('')
   const [backendHealth, setBackendHealth] = useState({ checked: false, online: false, databaseConfigured: false })
-  useEffect(() => { saveStore(store) }, [store])
   useEffect(() => {
     let live = true
     loadWorkspace().then(data => {
       if (!live) return
-      let cached = {}
-      try { cached = JSON.parse(localStorage.getItem(KEY) || '{}') } catch {}
-      setStore({ ...data, activity: cached.activity || [], conversations: [] })
+      setStore({ ...data, activity: [], conversations: [] })
     }).catch(error => { if (live) setNotice('Database connection failed: ' + error.message) })
     return () => { live = false }
   }, [])

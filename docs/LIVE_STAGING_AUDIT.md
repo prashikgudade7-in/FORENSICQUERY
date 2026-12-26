@@ -76,6 +76,23 @@ The connected project is `forensicquery-frontend` under the Hobby team.
 
 No environment variable values were read or recorded.
 
+### Current schema dependency verification (read-only)
+
+The connected project migration history currently contains only:
+- `20261226122249 forensicquery_production_foundation`
+- `20261226131623 persist_evidence_text_extracts`
+
+Catalog checks confirmed:
+- `evidence_records.storage_path` and `evidence_records.extracted_text` exist.
+- `evidence_records.upload_status`, `file_verified_at`, `processing_status`, `ocr_text` and `ocr_status` are absent.
+- `evidence_events.actor_id` exists, but chain sequence/hash columns are absent.
+- `public.investigation_events` and `public.user_rate_limits` do not exist.
+- `public.search_evidence(text, integer)`, `public.consume_user_rate_limit(text)`, `public.verify_evidence_event_chain()` and `public.register_evidence_with_event(...)` are absent.
+
+Supabase security and performance advisors returned no warning-level issues in the latest read-only check. That does not establish application readiness: the required API schema/RPC dependencies above are still missing.
+
+The local root migration directory now contains migrations `20261226000300` through `20261226000900`, plus `20261226131623`, `20261226165000` and `20261226170000`. The exact remote baseline `20261226122249` is not checked into the repository. Reconcile that baseline before applying the older missing local versions; do not use a database reset or run an unreviewed push against the populated project.
+
 ### Deployment blocker found and addressed in repository
 
 The latest inspected Vercel deployment failed with:
@@ -97,10 +114,10 @@ The current feature branch head has no Vercel Preview deployment yet. The latest
 1. Reconcile the live Supabase schema and security policies with the application code.
 2. `APP_ORIGIN` is now configured for the existing Vercel Production domain; verify it again when a custom production domain is selected.
 3. Confirm TOTP MFA is enabled and verify AAL2 with real test accounts.
-4. Align Vercel function region with the Supabase region where supported.
+4. Confirm the new `bom1` region setting in a fresh Vercel Preview; the current READY preview predates this configuration.
 5. Deploy the consolidated API to a protected preview after Vercel's deployment quota permits.
 6. Run two-account RLS/BOLA, upload/download, archive, search, audit and MFA tests against staging.
 7. Verify backup and restore before production cutover.
-8. Resolve product limitations listed in the main production runbook (PDF/OCR, malware scanning, audit tamper-evidence, and independent forensic validation).
+8. Configure the optional OCR provider key if scanned-document OCR is required; decide on malware scanning/quarantine and independent forensic validation before real case data is used.
 
 This report is an operational snapshot, not a security certification. Re-run the checks before release because project settings and schema may change.

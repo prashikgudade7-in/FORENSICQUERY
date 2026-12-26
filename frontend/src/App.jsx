@@ -109,7 +109,7 @@ function App({ user, onSignOut }) {
         if (editing) throw new Error('Create a new evidence record to attach a new file; verified objects are immutable.')
         const intent = await createEvidenceUpload(data)
         pendingUploadId = intent.evidence.id
-        const uploaded = await fetch(intent.upload.url, { method: 'PUT', headers: { 'Content-Type': data.uploadFile.type }, body: data.uploadFile, credentials: 'omit' })
+        const uploaded = await fetch(intent.upload.url, { method: 'PUT', headers: { 'Content-Type': intent.evidence.mime_type }, body: data.uploadFile, credentials: 'omit' })
         if (!uploaded.ok) throw new Error('Storage upload failed. The pending evidence record can be retried or archived.')
         item = await finalizeEvidenceUpload(intent.evidence.id)
         pendingUploadId = null

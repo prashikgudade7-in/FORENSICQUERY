@@ -1,0 +1,20 @@
+import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
+  const auth = await authenticate(req)
+  if (auth.error) return reply(res, auth.status, { error: auth.error })
+  const query = typeof req.query?.q === 'string' ? req.query.q.trim() : ''
+  if (query.length < 2 || query.length > 300) {
+    return reply(res, 400, { error: 'Search text must contain between 2 and 300 characters.' })
+  }
+  try {
+    const results = await databaseRequest(auth, 'rpc/search_evidence', {
+      method: 'POST',
+      body: { p_query: query, p_limit: 25 },
+    })
+    return reply(res, 200, { query, results: results || [] })
+  } catch (error) {
+    return reply(res, error.status || 503, safeError(error))
+  }
+}

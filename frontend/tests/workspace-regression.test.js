@@ -104,3 +104,18 @@ test('evidence vault connects its search input to the indexed search endpoint', 
   assert.match(app, /INDEXED DOCUMENT SEARCH/)
   assert.match(app, /result\.snippet/)
 })
+
+test('processing and download actions emit append-only evidence audit events', async () => {
+  const processApi = await readFile(new URL('../api/evidence/process.js', import.meta.url), 'utf8')
+  const downloadApi = await readFile(new URL('../api/evidence/download.js', import.meta.url), 'utf8')
+  assert.match(processApi, /event_type: 'processed'/)
+  assert.match(downloadApi, /event_type: 'exported'/)
+  assert.match(downloadApi, /audit_recorded: auditRecorded/)
+})
+
+test('audit event migration permits processed evidence events', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000700_audit_event_types.sql', import.meta.url), 'utf8')
+  assert.match(sql, /'processed'/)
+  assert.match(sql, /'exported'/)
+  assert.match(sql, /'viewed'/)
+})

@@ -13,25 +13,25 @@ test('evidence upload tracks the pending record before storage upload', async ()
 })
 
 test('investigation deletion checks archived and active linked evidence', async () => {
-  const api = await readFile(new URL('../api/investigations.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/investigations.js', import.meta.url), 'utf8')
   assert.match(api, /select=id&investigation_id=eq\.\$\{input\.id\}&limit=1/)
   assert.doesNotMatch(api, /investigation_id=eq\.\$\{input\.id\}&archived_at=is\.null/)
 })
 
 test('evidence archive reports missing records instead of false success', async () => {
-  const api = await readFile(new URL('../api/evidence.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/evidence.js', import.meta.url), 'utf8')
   assert.match(api, /if \(!archived\) return reply\(res, 404/)
 })
 
 test('rejected upload does not overwrite investigator-authored description', async () => {
-  const api = await readFile(new URL('../api/evidence/finalize.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/evidence/finalize.js', import.meta.url), 'utf8')
   assert.match(api, /body: \{ upload_status: 'rejected', integrity_label: 'Unverified' \}/)
   assert.doesNotMatch(api, /description: reason\.slice/)
 })
 
 
 test('audit API returns only authenticated owner-scoped event history', async () => {
-  const api = await readFile(new URL('../api/audit.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/audit.js', import.meta.url), 'utf8')
   assert.match(api, /const auth = await authenticate\(req\)/)
   assert.match(api, /select=id,evidence_id,actor_id,event_type,details,created_at/)
   assert.match(api, /limit=100/)
@@ -53,7 +53,7 @@ test('document search SQL enforces owner scope and excludes archived evidence', 
 })
 
 test('document processing accepts only verified owned evidence and bounded text formats', async () => {
-  const api = await readFile(new URL('../api/evidence/process.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/evidence/process.js', import.meta.url), 'utf8')
   assert.match(api, /evidence\.owner_id !== auth\.user\.id/)
   assert.match(api, /evidence\.upload_status !== 'verified'/)
   assert.match(api, /new Set\(\['\.txt', '\.log', '\.csv', '\.json', '\.md', '\.xml', '\.html', '\.tsv'\]\)/)
@@ -62,7 +62,7 @@ test('document processing accepts only verified owned evidence and bounded text 
 })
 
 test('Q&A returns evidence source metadata rather than unsupported conclusions', async () => {
-  const api = await readFile(new URL('../api/ask.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/ask.js', import.meta.url), 'utf8')
   assert.match(api, /rpc\/search_evidence/)
   assert.match(api, /sources/)
   assert.match(api, /not, by themselves, proof of a conclusion/)
@@ -78,21 +78,21 @@ test('investigation audit migration is owner-scoped and append-only', async () =
 })
 
 test('investigation API records create, update and delete lifecycle events', async () => {
-  const api = await readFile(new URL('../api/investigations.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/investigations.js', import.meta.url), 'utf8')
   assert.match(api, /recordInvestigationEvent\(auth, rows\[0\]\.id, 'created'/)
   assert.match(api, /recordInvestigationEvent\(auth, rows\[0\]\.id, 'updated'/)
   assert.match(api, /recordInvestigationEvent\(auth, null, 'deleted'/)
 })
 
 test('audit API merges evidence and investigation events chronologically', async () => {
-  const api = await readFile(new URL('../api/audit.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/audit.js', import.meta.url), 'utf8')
   assert.match(api, /databaseRequest\(auth, 'evidence_events'/)
   assert.match(api, /databaseRequest\(auth, 'investigation_events'/)
   assert.match(api, /new Date\(b\.created_at\) - new Date\(a\.created_at\)/)
 })
 
 test('indexed search endpoint delegates parameterized query to owner-scoped RPC', async () => {
-  const api = await readFile(new URL('../api/evidence/search.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/evidence/search.js', import.meta.url), 'utf8')
   assert.match(api, /query\.length < 2 \|\| query\.length > 300/)
   assert.match(api, /databaseRequest\(auth, 'rpc\/search_evidence'/)
   assert.match(api, /p_query: query/)
@@ -106,8 +106,8 @@ test('evidence vault connects its search input to the indexed search endpoint', 
 })
 
 test('processing and download actions emit append-only evidence audit events', async () => {
-  const processApi = await readFile(new URL('../api/evidence/process.js', import.meta.url), 'utf8')
-  const downloadApi = await readFile(new URL('../api/evidence/download.js', import.meta.url), 'utf8')
+  const processApi = await readFile(new URL('../server/routes/evidence/process.js', import.meta.url), 'utf8')
+  const downloadApi = await readFile(new URL('../server/routes/evidence/download.js', import.meta.url), 'utf8')
   assert.match(processApi, /event_type: 'processed'/)
   assert.match(downloadApi, /event_type: 'exported'/)
   assert.match(downloadApi, /audit_recorded: auditRecorded/)
@@ -121,7 +121,7 @@ test('audit event migration permits processed evidence events', async () => {
 })
 
 test('report generation API stores bounded counts in the owner-scoped audit log', async () => {
-  const api = await readFile(new URL('../api/reports/audit.js', import.meta.url), 'utf8')
+  const api = await readFile(new URL('../server/routes/reports/audit.js', import.meta.url), 'utf8')
   assert.match(api, /authenticate\(req\)/)
   assert.match(api, /event_type: 'report_generated'/)
   assert.match(api, /Number\.isSafeInteger/)
@@ -154,8 +154,8 @@ test('authenticated rate-limit requests send the user JWT and action only', asyn
 })
 
 test('upload and MFA throttles use authenticated session tokens', async () => {
-  const upload = await readFile(new URL('../api/evidence/upload-intent.js', import.meta.url), 'utf8')
-  const mfa = await readFile(new URL('../api/auth/mfa.js', import.meta.url), 'utf8')
+  const upload = await readFile(new URL('../server/routes/evidence/upload-intent.js', import.meta.url), 'utf8')
+  const mfa = await readFile(new URL('../server/routes/auth/mfa.js', import.meta.url), 'utf8')
   assert.match(upload, /rateLimit\(req, 'upload', auth\.token\)/)
   assert.match(mfa, /rateLimit\(req, 'mfa', token\)/)
 })

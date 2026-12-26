@@ -11,6 +11,21 @@ ALTER TABLE public.evidence_records
   ADD CONSTRAINT evidence_records_ocr_text_length_check
   CHECK (ocr_text IS NULL OR char_length(ocr_text) <= 200000);
 
+-- Include OCR output in the same owner-scoped full-text index as native extraction.
+DROP INDEX IF EXISTS public.evidence_search_vector_idx;
+ALTER TABLE public.evidence_records DROP COLUMN IF EXISTS search_vector;
+ALTER TABLE public.evidence_records
+  ADD COLUMN search_vector tsvector
+  GENERATED ALWAYS AS (
+    setweight(to_tsvector('english', coalesce(name, '')), 'A') ||
+    setweight(to_tsvector('english', coalesce(source, '')), 'B') ||
+    setweight(to_tsvector('english', coalesce(description, '')), 'B') ||
+    setweight(to_tsvector('english', coalesce(extracted_text, '')), 'C') ||
+    setweight(to_tsvector('english', coalesce(ocr_text, '')), 'C')
+  ) STORED;
+CREATE INDEX evidence_search_vector_idx
+  ON public.evidence_records USING gin (search_vector);
+
 ALTER TABLE public.evidence_events
   ADD COLUMN IF NOT EXISTS chain_sequence bigint,
   ADD COLUMN IF NOT EXISTS previous_event_hash text,

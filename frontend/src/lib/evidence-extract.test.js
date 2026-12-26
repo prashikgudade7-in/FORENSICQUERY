@@ -57,8 +57,9 @@ test('extracts shared-string and inline values from XLSX worksheets', () => {
   assert.match(result.text, /42/)
 })
 
-test('rejects malformed Office archives and bounds extracted text', () => {
+test('rejects malformed archives and unsafe archive paths, and bounds extracted text', () => {
   assert.throws(() => extractEvidenceText(Buffer.from('not a zip'), '.docx'))
+  assert.throws(() => extractEvidenceText(zipStore({ '../outside.xml': '<x>bad</x>', 'word/document.xml': '<x>ok</x>' }), '.docx'), /Unsafe archive path/)
   const result = extractEvidenceText(Buffer.from('x'.repeat(210000)), '.txt')
   assert.equal(result.text.length, 200000)
 })

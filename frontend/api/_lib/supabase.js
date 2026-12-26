@@ -48,3 +48,11 @@ export async function consumeRateLimit(auth, routeKey) {
   if (!response.ok) throw Object.assign(new Error('Rate-limit service unavailable.'), { status: 503 })
   return (await response.json()) === true
 }
+
+export async function requireAal2(auth) {
+  if (process.env.FQ_REQUIRE_MFA !== 'true') return true
+  const response = await fetch(`${auth.url}/auth/v1/aal`, { headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}` } })
+  if (!response.ok) throw Object.assign(new Error('Could not verify the current MFA assurance level.'), { status: 503 })
+  const assurance = await response.json()
+  return assurance.currentLevel === 'aal2'
+}

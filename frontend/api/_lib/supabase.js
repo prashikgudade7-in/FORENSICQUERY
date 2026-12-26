@@ -1,3 +1,6 @@
+const REQUEST_TIMEOUT_MS = 8000
+const timedFetch = (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+
 const json = (res, status, body) => res.status(status).json(body)
 export function reply(res, status, body) { res.setHeader('Cache-Control', 'no-store'); return json(res, status, body) }
 export function configReady() { return Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)) }
@@ -20,7 +23,7 @@ export async function authenticate(req) {
   if (!originAllowed(req) || req.headers['x-fq-csrf'] !== '1') return { error: 'Request origin or CSRF check failed.', status: 403 }
   const token = readCookie(req, '__Host-fq_access')
   if (!token) return { error: 'A valid session is required.', status: 401 }
-  const response = await fetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } })
+  const response = await timedFetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } })
   if (!response.ok) return { error: 'Session is invalid or expired. Sign in again.', status: 401 }
   const user = await response.json()
   if (!user?.id) return { error: 'Unable to identify the authenticated user.', status: 401 }
@@ -28,7 +31,7 @@ export async function authenticate(req) {
 }
 export async function databaseRequest(auth, table, { method='GET', query='', body, prefer='return=representation' }={}) {
   if (!new Set(['investigations','evidence_records','evidence_events']).has(table)) throw Object.assign(new Error('Unsupported data resource.'),{status:400})
-  const response = await fetch(`${auth.url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
+  const response = await timedFetch(`${auth.url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
     method, headers: { apikey:auth.key, Authorization:`Bearer ${auth.token}`, 'Content-Type':'application/json', Prefer:prefer },
     ...(body===undefined ? {} : {body:JSON.stringify(body)}),
   })

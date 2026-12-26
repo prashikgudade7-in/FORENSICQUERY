@@ -23,6 +23,7 @@ async function withMockedBackend(run) {
     if (String(url).includes('/auth/v1/user')) return json({ id: USER_ID })
     if (String(url).includes('/rpc/consume_user_rate_limit')) return json(true)
     if (String(url).includes('/rest/v1/evidence_records?')) return json(records)
+    if (String(url).includes('/rest/v1/evidence_events') && options.method === 'POST') return json([])
     throw new Error('Unexpected fetch: ' + url)
   }
   try { await run() } finally { globalThis.fetch = oldFetch }
@@ -36,6 +37,7 @@ test('timeline API returns chronologically sorted source-line references', async
     assert.equal(res.body.events.length, 2)
     assert.equal(res.body.events[0].evidenceId, records[0].id)
     assert.equal(res.body.events[0].line, 1)
+    assert.equal(res.body.audit_recorded, true)
   })
 })
 
@@ -48,5 +50,6 @@ test('contradiction API returns candidates with both evidence references', async
     assert.equal(res.body.candidates[0].first.evidenceId, records[0].id)
     assert.equal(res.body.candidates[0].second.evidenceId, records[1].id)
     assert.match(res.body.candidates[0].reviewStatus, /manual review required/)
+    assert.equal(res.body.audit_recorded, true)
   })
 })

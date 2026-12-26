@@ -18,9 +18,13 @@ async function request(path,method='GET',body,retried=false){
 }
 const mapInvestigation=row=>({id:row.id,title:row.title,type:row.category,status:row.status,description:row.description||'',createdAt:row.created_at,updatedAt:row.updated_at})
 const mapEvidence=row=>({id:row.id,caseId:row.investigation_id||'',name:row.name,type:row.evidence_type,source:row.source||'',description:row.description||'',integrity:row.integrity_label||'Unverified',createdAt:row.created_at,updatedAt:row.updated_at,file:row.file_name?{name:row.file_name,size:row.file_size||0,type:row.mime_type||'',sha256:row.sha256||'',storagePath:row.storage_path||'',extractedText:row.extracted_text||'',hashedAt:row.created_at}:null})
+export async function loadAuditEvents(){
+  const result=await request('/api/evidence-events')
+  return (result.events||[]).map(row=>({id:row.id,evidenceId:row.evidence_id||null,actorId:row.actor_id||null,type:row.event_type,details:row.details||{},createdAt:row.created_at}))
+}
 export async function loadWorkspace(){
-  const [cases,evidence,audit]=await Promise.all([request('/api/investigations'),request('/api/evidence'),request('/api/evidence-events')])
-  return {cases:(cases.investigations||[]).map(mapInvestigation),evidence:(evidence.evidence||[]).map(mapEvidence),auditEvents:(audit.events||[]).map(row=>({id:row.id,evidenceId:row.evidence_id||null,actorId:row.actor_id||null,type:row.event_type,details:row.details||{},createdAt:row.created_at}))}
+  const [cases,evidence,auditEvents]=await Promise.all([request('/api/investigations'),request('/api/evidence'),loadAuditEvents()])
+  return {cases:(cases.investigations||[]).map(mapInvestigation),evidence:(evidence.evidence||[]).map(mapEvidence),auditEvents}
 }
 export async function saveInvestigation(data,id){
   const result=await request('/api/investigations',id?'PATCH':'POST',{title:data.title,category:data.type,status:data.status,description:data.description,...(id?{id}:{})})

@@ -10,7 +10,7 @@
 - Investigations, evidence records, evidence events and investigation events use owner-scoped RLS policies. Investigation deletion is blocked while any evidence record remains linked, including archived evidence.
 - Evidence storage is private. Uploads use short-lived signed URLs; the server re-reads uploaded bytes, enforces a 6 MiB cap, checks allowlisted signatures/text encodings, and calculates SHA-256 before marking a file verified.
 - Verified files can be downloaded through short-lived signed URLs. Verified objects are immutable in the application workflow; replacing a file requires a new evidence record.
-- TXT, LOG, CSV and JSON content can be extracted (up to 50,000 characters per file) and indexed with PostgreSQL full-text search.
+- TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV content can be extracted (up to 50,000 characters per file) and indexed with PostgreSQL full-text search.
 - Search and Q&A use owner-scoped database retrieval and return source identifiers, excerpts and hashes. Optional Vercel AI Gateway generation is disabled by default; when explicitly enabled, only retrieved excerpts are sent to the configured model and the output must cite IDs in the retrieved source set.
 - Timeline extraction and opposite-status contradiction candidates are deterministic heuristics. They include evidence IDs and line references and are labelled for manual review.
 - Evidence and investigation audit events are append-only for normal authenticated users. They are not tamper-proof against database/project administrators.

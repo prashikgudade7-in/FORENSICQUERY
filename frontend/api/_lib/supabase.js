@@ -16,7 +16,7 @@ export async function authenticate(req) {
   if (!url || !key) return { error: 'Backend is not configured.', status: 503 }
   const parsed = new URL(url)
   if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co')) return { error: 'Backend configuration is invalid.', status: 503 }
-  if (['POST','PATCH','PUT','DELETE'].includes(req.method) && (!originAllowed(req) || req.headers['x-fq-csrf'] !== '1')) return { error: 'Request origin or CSRF check failed.', status: 403 }
+  if (!originAllowed(req) || req.headers['x-fq-csrf'] !== '1') return { error: 'Request origin or CSRF check failed.', status: 403 }
   const token = readCookie(req, '__Host-fq_access')
   if (!token) return { error: 'A valid session is required.', status: 401 }
   const response = await fetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } })

@@ -95,7 +95,7 @@ export async function rateLimit(req, action, identity = '') {
   const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/consume_auth_rate_limit`, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_rate_key: rateKey, p_limit: action === 'signin' ? 8 : action === 'signup' ? 5 : 120, p_window_seconds: action === 'signin' ? 900 : action === 'signup' ? 3600 : 60 }),
+    body: JSON.stringify({ p_rate_key: rateKey, p_limit: action === 'signin' ? 8 : action === 'signup' ? 5 : action === 'upload' ? 10 : 120, p_window_seconds: action === 'signin' ? 900 : action === 'signup' ? 3600 : action === 'upload' ? 3600 : 60 }),
     signal: AbortSignal.timeout(5000),
   })
   if (!response.ok) return null

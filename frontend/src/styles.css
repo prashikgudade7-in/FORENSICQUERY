@@ -248,3 +248,8 @@ h1{font:700 clamp(25px,2.3vw,34px) Manrope,sans-serif;letter-spacing:-1.1px;line
 .suggestion-grid button:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface2));transform:translateY(-1px)}
 .suggestion-grid button svg{color:var(--accent2);flex:none}
 @media(max-width:760px){.agent-contextbar{gap:9px;padding:11px 15px}.agent-contextbar span{font-size:8px}.suggestion-grid{grid-template-columns:1fr}.chat-empty{padding:12px 0}}
+
+.service-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted2);flex:none}
+.service-dot.ready{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 14%,transparent)}
+.service-dot.pending{background:var(--amber);box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 14%,transparent)}
+.service-dot.offline{background:#d66b6b;box-shadow:0 0 0 3px color-mix(in srgb,#d66b6b 14%,transparent)}

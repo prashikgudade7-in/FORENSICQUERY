@@ -13,7 +13,7 @@ const CONFLICT_RULES = [
 function validDate(date, match) {
   if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || date.getUTCFullYear() < 2000 || date.getUTCFullYear() > 2099) return false
   let year, month, day
-  if (/^20\\d{2}-/.test(match[0])) { year = Number(match[1]); month = Number(match[2]); day = Number(match[3]) }
+  if (/^20\d{2}-/.test(match[0])) { year = Number(match[1]); month = Number(match[2]); day = Number(match[3]) }
   else if (match[0].includes('/')) { day = Number(match[1]); month = Number(match[2]); year = Number(match[3]) }
   else { day = Number(match[1]); month = new Date(Date.parse(match[2] + ' 1, 2000')).getMonth() + 1; year = Number(match[3]) }
   return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day

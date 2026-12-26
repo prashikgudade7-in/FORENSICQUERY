@@ -8,9 +8,15 @@ export default async function handler(req, res) {
   const limited = await enforceActionRateLimit(req, auth, 'search', res)
   if (limited) return limited
   try {
-    const records = await databaseRequest(auth, 'evidence_records', {
-      query: 'select=id,name,file_name,sha256,extracted_text&processing_status=eq.processed&archived_at=is.null&order=created_at.desc&limit=20',
-    })
+    let records
+    try {
+      records = await databaseRequest(auth, 'evidence_records', {
+        query: 'select=id,name,file_name,sha256,extracted_text,ocr_text,ocr_status&or=(processing_status.eq.processed,ocr_status.eq.ocr_completed)&archived_at=is.null&order=created_at.desc&limit=20',
+      })
+    } catch (error) {
+      if (!/ocr_text|ocr_status|schema cache|does not exist/i.test(String(error.message))) throw error
+      records = await databaseRequest(auth, 'evidence_records', { query: 'select=id,name,file_name,sha256,extracted_text&processing_status=eq.processed&archived_at=is.null&order=created_at.desc&limit=20', })
+    }
     return reply(res, 200, { events: extractTimeline(records || []), source_records: (records || []).length })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))

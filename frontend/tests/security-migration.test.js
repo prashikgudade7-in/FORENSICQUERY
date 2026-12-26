@@ -37,3 +37,14 @@ test('evidence upload integrity labels stay within the core database constraint'
   assert.match(finalize, /integrity_label: 'Verified'/)
   assert.match(finalize, /integrity_label: 'Unverified'/)
 })
+
+
+test('storage ownership survives evidence reassignment between investigations', async () => {
+  const security = await readFile(new URL('../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
+  const lifecycle = await readFile(new URL('../supabase/migrations/20261226000400_evidence_object_lifecycle.sql', import.meta.url), 'utf8')
+  for (const sql of [security, lifecycle]) {
+    assert.match(sql, /e\.id::text = \(storage\.foldername\(name\)\)\[3\]/)
+    assert.match(sql, /e\.owner_id = \(select auth\.uid\(\)\)/)
+    assert.doesNotMatch(sql, /coalesce\(e\.investigation_id::text, 'unlinked'\) = \(storage\.foldername\(name\)\)\[2\]/)
+  }
+})

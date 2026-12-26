@@ -40,3 +40,13 @@ test('analysis returns no unsupported findings for unprocessed or unrelated text
   assert.deepEqual(extractTimeline([{ id: 'x', extracted_text: 'no timestamps here' }]), [])
   assert.deepEqual(findPotentialContradictions([{ id: 'x', extracted_text: 'a random unrelated line' }]), [])
 })
+
+
+test('analysis applies bounded work and result limits to dense documents', () => {
+  const denseTimeline = '2026-12-26T10:00:00Z login successful for alice\\n'.repeat(2000)
+  const denseSignals = 'login successful for alice\\nlogin failed for alice\\n'.repeat(2000)
+  const timeline = extractTimeline([{ id: 'dense', name: 'Dense log', file_name: 'dense.log', extracted_text: denseTimeline }])
+  const contradictions = findPotentialContradictions([{ id: 'dense', name: 'Dense log', file_name: 'dense.log', extracted_text: denseSignals }])
+  assert.ok(timeline.length <= 500)
+  assert.ok(contradictions.length <= 100)
+})

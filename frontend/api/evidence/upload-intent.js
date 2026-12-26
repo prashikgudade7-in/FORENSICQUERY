@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
   const auth = await authenticate(req)
   if (auth.error) return reply(res, auth.status, { error: auth.error })
-  const uploadAllowed = await rateLimit(req, 'upload', auth.user.id).catch(() => null)
+  const uploadAllowed = await rateLimit(req, 'upload', auth.token).catch(() => null)
   if (uploadAllowed === null) return reply(res, 503, { error: 'Upload rate-limit service is unavailable.' })
   if (!uploadAllowed) return reply(res, 429, { error: 'Upload limit reached. Please try again later.' })
   try {

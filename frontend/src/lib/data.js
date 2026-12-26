@@ -31,7 +31,7 @@ export async function deleteInvestigation(id){return request('/api/investigation
 export async function saveEvidence(data,id){
   const result=await request('/api/evidence',id?'PATCH':'POST',{
     name:data.name,evidence_type:data.type,investigation_id:data.caseId||null,source:data.source,description:data.description,
-    sha256:data.file?.sha256||null,file_name:data.file?.name||null,file_size:data.file?.size??null,mime_type:data.file?.type||null,...(id?{id}:{})
+    sha256:data.file?.sha256||null,file_name:data.file?.name||null,file_size:data.file?.size??null,mime_type:data.file?.type||(data.file?.name?MIME_BY_EXTENSION[data.file.name.split('.').pop()?.toLowerCase()]:null)||null,...(id?{id}:{})
   })
   if(!result.evidence)throw new Error('Evidence not found or access denied.')
   return mapEvidence(result.evidence)

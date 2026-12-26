@@ -6,7 +6,7 @@ process.env.APP_ORIGIN = 'http://localhost:5173'
 process.env.SUPABASE_URL = 'https://project.example.test'
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
 
-const { default: handler } = await import('../api/evidence/process.js')
+const { default: handler } = await import('../server/routes/evidence/process.js')
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const EVIDENCE_ID = '22222222-2222-4222-8222-222222222222'
 const csrf = 'a'.repeat(64)

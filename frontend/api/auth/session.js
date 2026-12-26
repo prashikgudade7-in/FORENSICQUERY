@@ -44,7 +44,7 @@ export default async function handler(req, res) {
 
     const aal = assuranceLevel(access)
     let hasVerifiedFactor = false
-    if (process.env.REQUIRE_MFA === 'true') {
+    {
       const factorResponse = await fetch(`${config.url}/auth/v1/factors`, {
         headers: { apikey: config.key, Authorization: `Bearer ${access}` },
         signal: AbortSignal.timeout(8000),
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       const factorData = await factorResponse.json()
       hasVerifiedFactor = (factorData.totp || []).some(f => f.status === 'verified')
     }
-    const mfaRequired = process.env.REQUIRE_MFA === 'true' && aal !== 'aal2'
+    const mfaRequired = aal !== 'aal2'
     return reply(res, 200, { user, csrfToken, aal, mfaRequired, mfaSetupRequired: mfaRequired && !hasVerifiedFactor })
   } catch {
     return reply(res, 503, { error: 'Session service is temporarily unavailable.' })

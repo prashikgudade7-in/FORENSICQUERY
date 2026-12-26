@@ -17,10 +17,10 @@ async function request(path,method='GET',body,retried=false){
   return payload
 }
 const mapInvestigation=row=>({id:row.id,title:row.title,type:row.category,status:row.status,description:row.description||'',createdAt:row.created_at,updatedAt:row.updated_at})
-const mapEvidence=row=>({id:row.id,caseId:row.investigation_id||'',name:row.name,type:row.evidence_type,source:row.source||'',description:row.description||'',integrity:row.integrity_label||'Unverified',createdAt:row.created_at,updatedAt:row.updated_at,file:row.file_name?{name:row.file_name,size:row.file_size||0,type:row.mime_type||'',sha256:row.sha256||'',storagePath:row.storage_path||'',extractedText:row.extracted_text||'',hashedAt:row.created_at}:null})
+const mapEvidence=row=>({id:row.id,caseId:row.investigation_id||'',name:row.name,type:row.evidence_type,source:row.source||'',description:row.description||'',integrity:row.integrity_label||'Unverified',createdAt:row.created_at,updatedAt:row.updated_at,file:row.file_name?{name:row.file_name,size:row.file_size||0,type:row.mime_type||'',sha256:row.sha256||'',storagePath:row.storage_path||'',extractedText:row.ocr_text||row.extracted_text||'',nativeExtractedText:row.extracted_text||'',ocrStatus:row.ocr_status||'not_run',extractionMethod:row.extraction_method||'native',hashedAt:row.created_at}:null})
 export async function loadAuditEvents(){
   const result=await request('/api/evidence-events')
-  return (result.events||[]).map(row=>({id:row.id,evidenceId:row.evidence_id||null,actorId:row.actor_id||null,type:row.event_type,details:row.details||{},createdAt:row.created_at}))
+  return (result.events||[]).map(row=>({id:row.id,evidenceId:row.evidence_id||null,actorId:row.actor_id||null,type:row.event_type,details:row.details||{},createdAt:row.created_at,chainSequence:row.chain_sequence??null,previousEventHash:row.previous_event_hash||null,eventHash:row.event_hash||null}))
 }
 export async function loadWorkspace(){
   const [cases,evidence,auditEvents]=await Promise.all([request('/api/investigations'),request('/api/evidence'),loadAuditEvents()])
@@ -72,3 +72,6 @@ export async function getEvidenceDownload(id){
   const result=await request('/api/evidence-download','POST',{id})
   return result
 }
+
+export async function runEvidenceOcr(id){return request('/api/evidence-ocr','POST',{id})}
+export async function verifyEvidenceIntegrity(id){return request('/api/evidence-verify','POST',{id})}

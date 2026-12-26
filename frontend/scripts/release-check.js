@@ -94,7 +94,7 @@ export async function collectReleaseStatus(root = repoRoot) {
   }
 
   const clientFiles = await walk(path.join(frontend, 'src'))
-  for (const file of clientFiles.filter(file => /\\.(?:js|jsx|ts|tsx)$/.test(file))) {
+  for (const file of clientFiles.filter(file => /\.(?:js|jsx|ts|tsx)$/.test(file))) {
     const source = await readFile(file, 'utf8')
     if (/SUPABASE_SERVICE_ROLE_KEY|service_role/i.test(source)) {
       errors.push(`Privileged Supabase credential reference found in browser source: ${path.relative(frontend, file)}`)

@@ -47,7 +47,7 @@ export async function authenticate(req) {
       if (claims?.aal !== 'aal2') return { error: 'Multi-factor authentication is required for this workspace.', status: 403, mfaRequired: true }
     }
 
-    const allowed = await rateLimit(req, 'api', user.id)
+    const allowed = await rateLimit(req, 'api', token)
     if (allowed === null) return { error: 'Security rate-limit service is unavailable.', status: 503 }
     if (!allowed) return { error: 'Too many requests. Please wait before trying again.', status: 429 }
     return { user, token, ...config }
@@ -58,7 +58,7 @@ export async function authenticate(req) {
 
 export async function enforceActionRateLimit(req, auth, action, res) {
   let allowed
-  try { allowed = await rateLimit(req, action, auth.user.id) } catch { allowed = null }
+  try { allowed = await rateLimit(req, action, auth.token) } catch { allowed = null }
   if (allowed === null) return reply(res, 503, { error: 'Security rate-limit service is unavailable.' })
   if (!allowed) return reply(res, 429, { error: 'This action is temporarily rate-limited. Please wait and retry.' })
   return null

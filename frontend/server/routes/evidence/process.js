@@ -30,7 +30,7 @@ export default async function handler(req, res) {
         method: 'PATCH', query: `id=eq.${id}`,
         body: { processing_status: 'unsupported', processing_error: 'This file format is not supported by the current text extractor.' },
       })
-      return reply(res, 415, { error: 'Text extraction currently supports TXT, LOG, CSV, JSON, Markdown, XML, HTML and TSV. PDF, image, audio, video and ZIP processing requires additional parsers or OCR.' })
+      return reply(res, 415, { error: 'Native extraction supports TXT, LOG, CSV, JSON, Markdown, XML, HTML, TSV, PDF text, DOCX and XLSX. Scanned PDFs and images may require OCR; image, audio, video and ZIP content is not natively indexed.' })
     }
 
     const claimed = await databaseRequest(auth, 'evidence_records', {

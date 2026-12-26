@@ -30,6 +30,7 @@ export default async function handler(req, res) {
     if (!response.ok || !data.signedURL) throw Object.assign(new Error('Could not create a private download link.'), { status: response.status >= 500 ? 503 : 404 })
     const url = new URL(data.signedURL, auth.url)
     if (url.origin !== auth.url) throw Object.assign(new Error('Storage returned an invalid download URL.'), { status: 503 })
+    await databaseRequest(auth, 'evidence_events', { method: 'POST', body: { owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id, event_type: 'file_accessed', details: { file_name: rows[0].file_name, access_method: 'short_lived_signed_url', expires_in_seconds: 60 } } })
     return reply(res, 200, { url: url.toString(), fileName: rows[0].file_name })
   } catch (error) {
     return reply(res, error.status || 500, safeError(error))

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import App from './App.jsx'
-import { authConfigured, refreshSession, restoreSession, signIn, signOut, signUp } from './lib/auth.js'
+import {
+  authConfigured, restoreSession, signIn, signOut, signUp,
+  loadMfaStatus, enrollMfa, challengeMfa, verifyMfa,
+} from './lib/auth.js'
 
 export default function AuthGate() {
   const [session, setSession] = useState(null)
@@ -20,14 +23,6 @@ export default function AuthGate() {
     return () => { active = false }
   }, [])
 
-  useEffect(() => {
-    if (!session?.user) return
-    const timer = window.setInterval(() => {
-      refreshSession().then(value => { if (value?.user) setSession(value) }).catch(() => setSession(null))
-    }, 10 * 60 * 1000)
-    return () => window.clearInterval(timer)
-  }, [session])
-
   async function submit(event) {
     event.preventDefault()
     setError(''); setMessage(''); setBusy(true)
@@ -35,9 +30,12 @@ export default function AuthGate() {
       const normalizedEmail = email.trim().toLowerCase()
       if (mode === 'signup') {
         const result = await signUp(normalizedEmail, password)
-        if (result.session) setSession(result.session)
+        if (result.session) setSession(await restoreSession())
         else setMessage('Account created. Check your email to confirm the address, then sign in.')
-      } else setSession(await signIn(normalizedEmail, password))
+      } else {
+        await signIn(normalizedEmail, password)
+        setSession(await restoreSession())
+      }
       setPassword('')
     } catch (err) {
       setError(err.message || 'Could not authenticate.')
@@ -50,6 +48,9 @@ export default function AuthGate() {
   }
 
   if (checking) return <div className="auth-loading"><div className="auth-brand-mark">FQ</div><span>SECURE WORKSPACE</span><p>Restoring your session…</p></div>
+  if (session?.user && session.mfaRequired) {
+    return <MfaGate setupRequired={session.mfaSetupRequired} onComplete={async () => setSession(await restoreSession())} />
+  }
   if (session?.user) return <App user={session.user} onSignOut={handleSignOut} />
 
   return <main className="auth-screen">
@@ -57,7 +58,7 @@ export default function AuthGate() {
       <div className="auth-brand"><div className="auth-brand-mark">FQ</div><div><strong>FORENSICQUERY</strong><span>INVESTIGATION INTELLIGENCE</span></div></div>
       <div className="auth-kicker">SECURE WORKSPACE ACCESS</div>
       <h1>{mode === 'signin' ? 'Welcome back.' : 'Create your workspace.'}</h1>
-      <p className="auth-intro">Sign in to access your investigation workspace. Sessions are held in secure, HttpOnly cookies and records are isolated by database row-level security.</p>
+      <p className="auth-intro">Sessions are stored in secure HttpOnly cookies. Workspace records are protected by database row-level security and multi-factor authentication.</p>
       {error && <div className="auth-alert error" role="alert">{error}</div>}
       {message && <div className="auth-alert success" role="status">{message}</div>}
       <form onSubmit={submit}>
@@ -69,4 +70,65 @@ export default function AuthGate() {
       <div className="auth-footnote">Use fictional or synthetic case material for demonstrations. Authentication does not certify evidence authenticity or chain of custody.</div>
     </section>
   </main>
+}
+
+function MfaGate({ setupRequired, onComplete }) {
+  const [factorId, setFactorId] = useState('')
+  const [challengeId, setChallengeId] = useState('')
+  const [qrCode, setQrCode] = useState('')
+  const [secret, setSecret] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function prepare() {
+      try {
+        const status = await loadMfaStatus()
+        const verified = status.factors?.find(f => f.status === 'verified')
+        let id = verified?.id
+        if (!id) {
+          const enrollment = await enrollMfa()
+          id = enrollment.factorId
+          if (active) { setQrCode(enrollment.qrCode || ''); setSecret(enrollment.secret || '') }
+        }
+        const challenge = await challengeMfa(id)
+        if (active) { setFactorId(id); setChallengeId(challenge.challengeId) }
+      } catch (err) {
+        if (active) setError(err.message || 'Could not prepare multi-factor authentication.')
+      } finally { if (active) setBusy(false) }
+    }
+    prepare()
+    return () => { active = false }
+  }, [])
+
+  async function submit(event) {
+    event.preventDefault()
+    setError(''); setBusy(true)
+    try {
+      await verifyMfa(factorId, challengeId, code.trim())
+      await onComplete()
+    } catch (err) {
+      setError(err.message || 'Authenticator verification failed.')
+      try {
+        const challenge = await challengeMfa(factorId)
+        setChallengeId(challenge.challengeId)
+      } catch {}
+    } finally { setBusy(false) }
+  }
+
+  return <main className="auth-screen"><section className="auth-card">
+    <div className="auth-brand"><div className="auth-brand-mark">FQ</div><div><strong>FORENSICQUERY</strong><span>ADDITIONAL VERIFICATION</span></div></div>
+    <div className="auth-kicker">MULTI-FACTOR AUTHENTICATION</div>
+    <h1>{setupRequired ? 'Secure your account.' : 'Verify it’s you.'}</h1>
+    <p className="auth-intro">{setupRequired ? 'Scan this QR code with an authenticator app, then enter the current six-digit code.' : 'Enter the current code from your registered authenticator app to unlock the workspace.'}</p>
+    {qrCode && <div className="mfa-qr"><img alt="Authenticator enrollment QR code" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrCode)}`}/><small>Can’t scan? Enter this setup key manually:</small><code>{secret}</code></div>}
+    {error && <div className="auth-alert error" role="alert">{error}</div>}
+    <form onSubmit={submit}>
+      <label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" minLength="6" maxLength="8" required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))} placeholder="6-digit code"/></label>
+      <button className="auth-submit" disabled={busy || !factorId || !challengeId}>{busy ? 'Verifying…' : setupRequired ? 'Enable MFA and continue' : 'Verify and continue'}</button>
+    </form>
+    <div className="auth-footnote">Keep your authenticator recovery options safe. FORENSICQUERY never receives or stores your authenticator secret after enrollment.</div>
+  </section></main>
 }

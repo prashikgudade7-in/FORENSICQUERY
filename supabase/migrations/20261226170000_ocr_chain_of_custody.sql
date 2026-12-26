@@ -214,9 +214,8 @@ BEFORE UPDATE ON public.evidence_records
 FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_file_metadata_replacement();
 
 
--- Return a source-line locator for the first highlighted native/OCR match.
--- The locator is derived from the original extracted text, not from the
--- shortened ts_headline excerpt. Metadata-only matches intentionally have no line.
+-- Return the first original-text line matching the same full-text query.
+-- Metadata-only matches and cross-line-only matches intentionally have no line.
 DROP FUNCTION IF EXISTS public.search_evidence(text, integer);
 CREATE FUNCTION public.search_evidence(
   p_query text,
@@ -281,12 +280,6 @@ AS $$
       ts_rank_cd(m.search_vector, m.query)::real AS source_relevance
     FROM matched m
   ),
-  located AS (
-    SELECT
-      s.*,
-      substring(s.source_snippet FROM '\[\[([^]]+)\]\]') AS first_highlight
-    FROM snippets s
-  )
   SELECT
     l.id,
     l.name,
@@ -296,16 +289,18 @@ AS $$
     l.source_snippet,
     l.source_relevance,
     CASE
-      WHEN l.source_kind IN ('native', 'ocr')
-        AND l.first_highlight IS NOT NULL
-        AND strpos(lower(l.source_text), lower(l.first_highlight)) > 0
-      THEN
-        1 + length(substring(l.source_text FROM 1 FOR strpos(lower(l.source_text), lower(l.first_highlight))))
-          - length(replace(substring(l.source_text FROM 1 FOR strpos(lower(l.source_text), lower(l.first_highlight))), E'\n', ''))
+      WHEN l.source_kind IN ('native', 'ocr') THEN (
+        SELECT source_line.ordinality::integer
+        FROM regexp_split_to_table(l.source_text, E'\n') WITH ORDINALITY
+          AS source_line(line_text, ordinality)
+        WHERE to_tsvector('english', source_line.line_text) @@ l.query
+        ORDER BY source_line.ordinality
+        LIMIT 1
+      )
       ELSE NULL
     END AS line_number,
     l.source_kind
-  FROM located l
+  FROM snippets l
   ORDER BY l.source_relevance DESC, l.created_at DESC
   LIMIT least(greatest(coalesce(p_limit, 20), 1), 50);
 $$;

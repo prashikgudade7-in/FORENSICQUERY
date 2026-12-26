@@ -49,3 +49,9 @@ img,svg,video,canvas{max-width:100%}
 .data-row>*{min-width:0;overflow-wrap:anywhere}
 @media(max-width:760px){.sidebar{z-index:30}.sidebar-backdrop{display:block;position:fixed;inset:0;border:0;background:rgba(5,13,20,.55);z-index:25;backdrop-filter:blur(2px)}.brand{padding-bottom:27px}.page-content{width:100%;overflow-x:clip}.toolbar-row{min-width:0}.toolbar-row .search-box{min-width:0}.data-panel{overflow:hidden}.chat-panel,.report-panel{min-width:0}.report-document{overflow-wrap:anywhere}.chat-compose{min-width:0}.chat-compose input{width:100%}}
 @media(max-width:380px){.topbar{padding-inline:10px}.page-content{padding-inline:11px}.panel{padding:12px}.overview-banner{padding:18px}.banner-actions{align-items:flex-start;flex-direction:column}.page-footer{font-size:7px}.data-row{grid-template-columns:minmax(0,1fr) auto;padding-inline:9px}}
+
+/* Official FORENSICQUERY detective branding */
+.brand-mark{overflow:hidden;background:#102638;box-shadow:0 7px 18px rgba(0,0,0,.18)}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:cover}
+.banner-seal{width:190px;height:auto;min-height:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;align-items:center;justify-content:center}
+.banner-seal img{display:block;width:100%;height:auto;max-height:205px;object-fit:contain;filter:drop-shadow(0 8px 18px rgba(0,0,0,.22))}

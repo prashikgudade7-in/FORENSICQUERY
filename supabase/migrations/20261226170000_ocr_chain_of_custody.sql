@@ -31,6 +31,9 @@ ALTER TABLE public.evidence_events
   ADD COLUMN IF NOT EXISTS previous_event_hash text,
   ADD COLUMN IF NOT EXISTS event_hash text;
 
+CREATE INDEX IF NOT EXISTS evidence_events_actor_id_idx
+  ON public.evidence_events (actor_id);
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 CREATE OR REPLACE FUNCTION public.set_evidence_event_chain()

@@ -4,6 +4,7 @@ import { formatOcrResults } from '../_lib/ocr.js'
 
 const BUCKET = 'forensic-evidence'
 const MAX_OCR_BYTES = 1 * 1024 * 1024
+const MAX_OCR_RESPONSE_BYTES = 2 * 1024 * 1024
 const MAX_TEXT = 200000
 const supported = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -56,8 +57,17 @@ export default async function handler(req, res) {
       body: form,
       signal: AbortSignal.timeout(8000),
     })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok || data.IsErroredOnProcessing) return reply(res, 503, { error: 'The OCR provider could not process this file. The original evidence is unchanged.' })
+    if (!response.ok) return reply(res, 503, { error: 'The OCR provider could not process this file. The original evidence is unchanged.' })
+    let data
+    try {
+      const responseBytes = await readEvidenceResponse(response, MAX_OCR_RESPONSE_BYTES)
+      data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(responseBytes))
+    } catch {
+      return reply(res, 503, { error: 'The OCR provider returned an invalid or oversized response. The original evidence is unchanged.' })
+    }
+    if (!data || typeof data !== 'object' || data.IsErroredOnProcessing) {
+      return reply(res, 503, { error: 'The OCR provider could not process this file. The original evidence is unchanged.' })
+    }
 
     const formatted = formatOcrResults(data.ParsedResults || [], record.mime_type, MAX_TEXT)
     const text = String(formatted.text || '').replace(/\u0000/g, '').slice(0, MAX_TEXT)

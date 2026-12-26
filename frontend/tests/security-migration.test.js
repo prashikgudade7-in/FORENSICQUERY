@@ -59,3 +59,15 @@ test('evidence Storage policies bind access to the exact registered object path 
   assert.match(sql, /drop policy if exists "forensic_evidence_read_own"/)
   assert.match(sql, /drop policy if exists "forensic_evidence_upload_own"/)
 })
+
+
+test('root release migrations include OCR event types and a one-time verified upload finalization path', async () => {
+  const events = await readFile(new URL('../../supabase/migrations/20261226000700_audit_event_types.sql', import.meta.url), 'utf8')
+  const chain = await readFile(new URL('../../supabase/migrations/20261226170000_ocr_chain_of_custody.sql', import.meta.url), 'utf8')
+  for (const event of ['ocr_completed','ocr_no_text','integrity_check_passed','integrity_check_failed']) assert.match(events, new RegExp(`'${event}'`))
+  assert.match(events, /'Mismatch'/)
+  assert.match(chain, /set_evidence_event_chain/)
+  assert.match(chain, /previous_event_hash/)
+  assert.match(chain, /NEW\.upload_status = 'verified' AND NEW\.file_verified_at IS NOT NULL/)
+  assert.match(chain, /prevent_evidence_event_mutation/)
+})

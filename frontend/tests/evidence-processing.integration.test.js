@@ -163,7 +163,7 @@ test('extracts embedded PDF text without external OCR', async () => {
     upload_status: 'verified', processing_status: 'not_processed',
     name: 'Report', sha256: 'd'.repeat(64),
   }
-  const pdf = Buffer.from('%PDF-1.4\\n1 0 obj << /Length 40 >> stream\\nBT (Login successful) Tj ET\\nendstream\\n%%EOF', 'latin1')
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Length 40 >> stream\nBT (Login successful) Tj ET\nendstream\n%%EOF', 'latin1')
   const calls = []
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options })

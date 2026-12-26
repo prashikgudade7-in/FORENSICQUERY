@@ -156,7 +156,7 @@ function App({ user, onSignOut }) {
       const result = await getEvidenceDownload(item.id, 'preview')
       setPreviewUrl(result.download_url)
     } catch (error) {
-      setPreview(null)
+      setPreview(null); setPreviewText(null)
       setNotice('Preview failed: ' + error.message)
     } finally { setPreviewBusy(false) }
   }
@@ -280,7 +280,7 @@ function App({ user, onSignOut }) {
     {modal && <Modal title={modal==='case'?(editing?'Edit investigation':'New investigation'):(editing?'Edit evidence record':'Add evidence record')} onClose={()=>{setModal(null);setEditing(null)}}><RecordForm type={modal} initial={editing} cases={store.cases} onCancel={()=>{setModal(null);setEditing(null)}} onSave={modal==='case'?addCase:addEvidence} onFile={file=>setNotice(`Selected ${file.name} (${formatBytes(file.size)})`)}/></Modal>}
     {preview && <div className="modal-backdrop preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setPreview(null); setPreviewUrl(''); setPreviewText(null) } }}>
       <section className="modal preview-dialog" role="dialog" aria-modal="true" aria-label={'Evidence preview: ' + preview.name} onMouseDown={event => event.stopPropagation()}>
-        <div className="modal-top"><div><div className="section-kicker">PRIVATE EVIDENCE PREVIEW</div><h2>{preview.name}</h2><p className="preview-meta">{preview.file?.name || 'Evidence file'} · {preview.id}</p></div><button className="icon-btn" onClick={() => {setPreview(null);setPreviewUrl('')}} aria-label="Close preview"><X size={18}/></button></div>
+        <div className="modal-top"><div><div className="section-kicker">PRIVATE EVIDENCE PREVIEW</div><h2>{preview.name}</h2><p className="preview-meta">{preview.file?.name || 'Evidence file'} · {preview.id}</p></div><button className="icon-btn" onClick={() => {setPreview(null);setPreviewUrl('');setPreviewText(null)}} aria-label="Close preview"><X size={18}/></button></div>
         <div className="preview-content">{previewBusy ? <p>Opening private preview…</p> : previewUrl && (preview.file?.type === 'application/pdf' || preview.file?.type?.startsWith('text/') || ['application/json','application/xml'].includes(preview.file?.type)) ? <iframe title={preview.name} src={previewUrl} sandbox="allow-same-origin"/> : previewUrl && preview.file?.type?.startsWith('image/') ? <img src={previewUrl} alt={preview.name}/> : previewUrl && preview.file?.type?.startsWith('audio/') ? <audio controls src={previewUrl}/> : previewUrl && preview.file?.type === 'video/mp4' ? <video controls src={previewUrl}/> : preview.file?.extractedText ? <pre>{preview.file.extractedText}</pre> : <p>No inline renderer is available for this file format. You can still inspect its indexed text below or download the original.</p>}</div>
         <section className="preview-extracted">
           <div className="preview-extracted-head"><div><span className="section-kicker">INDEXED TEXT</span><strong>{previewText ? `${previewText.line_count} lines · ${previewText.extraction_method} extraction` : 'On-demand text preview'}</strong></div><button className="secondary-btn" disabled={previewTextBusy} onClick={loadPreviewText}><FileText size={14}/>{previewTextBusy ? 'Loading…' : previewText ? 'Refresh text' : 'View extracted text'}</button></div>

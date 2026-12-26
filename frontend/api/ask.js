@@ -1,4 +1,6 @@
 import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+import { rateLimit } from './_lib/security.js'
+import { generateGroundedAnswer } from './_lib/ai-gateway.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
@@ -30,10 +32,28 @@ export default async function handler(req, res) {
       excerpt: row.snippet,
       relevance: row.relevance,
     }))
-    const answer = sources.length
+    let answer = sources.length
       ? `I found ${sources.length} indexed evidence source(s) matching your question. The excerpts below are retrieved from your verified evidence records; they are not, by themselves, proof of a conclusion. Compare the original files and surrounding context before drawing findings.`
       : 'No indexed evidence matched this question. Upload and process supported text files (TXT, LOG, CSV or JSON), or search using different terms. No conclusion can be established from the current index.'
-    return reply(res, 200, { question, answer, sources, mode: 'source-retrieval' })
+    let mode = 'source-retrieval'
+    let aiStatus = process.env.AI_GATEWAY_ENABLED === 'true' ? 'unavailable' : 'disabled'
+    const model = process.env.AI_GATEWAY_MODEL
+    const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token']
+    if (sources.length && process.env.AI_GATEWAY_ENABLED === 'true' && model && token) {
+      const allowed = await rateLimit(req, 'ai', auth.user.id).catch(() => null)
+      if (allowed) {
+        try {
+          answer = await generateGroundedAnswer({ question, sources, token, model })
+          mode = 'ai-grounded'
+          aiStatus = 'enabled'
+        } catch {
+          aiStatus = 'unavailable'
+        }
+      } else {
+        aiStatus = allowed === false ? 'rate-limited' : 'unavailable'
+      }
+    }
+    return reply(res, 200, { question, answer, sources, mode, ai_status: aiStatus })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))
   }

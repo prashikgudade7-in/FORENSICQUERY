@@ -15,6 +15,7 @@
 - Timeline extraction and opposite-status contradiction candidates are deterministic heuristics. They include evidence IDs and line references and are labelled for manual review.
 - Evidence and investigation audit events are append-only for normal authenticated users. They are not tamper-proof against database/project administrators.
 - Request bodies are size-limited; API errors are generalised; responses use no-store and basic browser security headers; frontend source maps are disabled.
+- Authenticated actions use an atomic `auth.uid()`-bound rate-limit RPC with no direct table grants. The older anonymous caller-keyed RPC/table are dropped by the latest migration. Sign-in and sign-up rely on Supabase Auth's provider-side rate limits.
 - SQL identifiers and query shapes are fixed in code; user-supplied identifiers are validated and search terms are passed as RPC parameters.
 
 ## Configuration required before deployment
@@ -38,7 +39,7 @@ Enable TOTP verification and configure Supabase Auth email confirmation, redirec
 - PDF extraction, OCR, ZIP inspection, audio/video transcription and semantic embeddings are not implemented.
 - Search/Q&A uses lexical full-text retrieval; it does not generate AI conclusions.
 - Timeline and contradiction heuristics can produce false positives and false negatives. They must not be treated as findings without human verification.
-- Rate limiting currently uses a database RPC exposed through the publishable Supabase API key. Review direct RPC abuse and storage growth before public launch; consider moving anonymous rate limiting behind a trusted edge/worker service.
+- Per-user rate limiting does not provide a global per-IP limit for authenticated traffic. Confirm Supabase Auth's anonymous endpoint rate limits and consider Vercel Firewall protection for additional IP-based abuse controls.
 - Signed upload/download URL behavior, Storage cleanup, backups/restores, account recovery and production penetration testing require live validation.
 - CI status for the latest branch commits has not been confirmed. A Vercel preview was previously rate-limited by the team's daily deployment quota; no production deployment has been made.
 

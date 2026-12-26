@@ -76,6 +76,6 @@ async function removeObject(auth, path) {
 async function markRejected(auth, id, reason) {
   await databaseRequest(auth, 'evidence_records', {
     method: 'PATCH', query: `id=eq.${id}`,
-    body: { upload_status: 'rejected', integrity_label: 'Unverified', description: reason.slice(0, 2000) },
+    body: { upload_status: 'rejected', integrity_label: 'Unverified' },
   }).catch(() => {})
 }

@@ -97,7 +97,7 @@ export default async function handler(req, res) {
       body: { storage_path: path, sha256, file_name: fileName, file_size: buffer.length, mime_type: mime, updated_at: new Date().toISOString() },
     })
     if (!updated?.[0]) {
-      await storageRequest(`object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' }).catch(() => {})
+      await storageRequest(auth, `object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' }).catch(() => {})
       return reply(res, 409, { error: 'Evidence metadata changed during upload. The file was not attached.' })
     }
     await databaseRequest(auth, 'evidence_events', { method: 'POST', body: {

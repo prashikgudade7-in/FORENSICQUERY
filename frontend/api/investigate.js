@@ -86,8 +86,8 @@ function lineRecords(records, ids) {
 function validateCitations(answer, records) {
   let valid = 0
   let invalid = 0
-  const known = new Map(records.map(record => [record.id, record.text.split(/\\r?\\n/)]))
-  const checked = answer.replace(/\\[([^\\],]+),\\s*line\\s*(\\d+)\\]/gi, (citation, rawId, rawLine) => {
+  const known = new Map(records.map(record => [record.id, record.text.split(/\r?\n/)]))
+  const checked = answer.replace(/\[([^\],]+),\s*line\s*(\d+)\]/gi, (citation, rawId, rawLine) => {
     const id = rawId.trim()
     const line = Number(rawLine)
     const lines = known.get(id)

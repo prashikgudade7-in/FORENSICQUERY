@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { deflateSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { extractEvidenceText } from '../server/routes/_lib/extract-text.js'
 import { formatOcrResults } from '../server/routes/_lib/ocr.js'
@@ -27,4 +28,18 @@ test('verifies SHA-256 digests with constant-time comparison', () => {
   const digest = createHash('sha256').update(bytes).digest('hex')
   assert.equal(verifySha256(bytes, digest).verified, true)
   assert.equal(verifySha256(bytes, '0'.repeat(64)).verified, false)
+})
+
+
+test('bounds aggregate PDF stream decompression across multiple streams', () => {
+  const first = deflateSync(Buffer.from('x'.repeat(15 * 1024 * 1024)))
+  const second = deflateSync(Buffer.from('y'.repeat(15 * 1024 * 1024)))
+  const pdf = Buffer.concat([
+    Buffer.from('%PDF-1.7\n<< /Filter /FlateDecode >>\nstream\n'),
+    first,
+    Buffer.from('\nendstream\n<< /Filter /FlateDecode >>\nstream\n'),
+    second,
+    Buffer.from('\nendstream\n%%EOF'),
+  ])
+  assert.deepEqual(extractEvidenceText(pdf, '.pdf'), { text: '', status: 'no_text_found', format: '.pdf', truncated: false })
 })

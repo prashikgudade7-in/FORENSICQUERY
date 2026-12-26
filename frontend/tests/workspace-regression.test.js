@@ -56,9 +56,9 @@ test('document processing accepts only verified owned evidence and bounded text 
   const api = await readFile(new URL('../server/routes/evidence/process.js', import.meta.url), 'utf8')
   assert.match(api, /evidence\.owner_id !== auth\.user\.id/)
   assert.match(api, /evidence\.upload_status !== 'verified'/)
-  assert.match(api, /new Set\(\['\.txt', '\.log', '\.csv', '\.json', '\.md', '\.xml', '\.html', '\.tsv'\]\)/)
+  assert.match(api, /new Set\(\['\.txt', '\.log', '\.csv', '\.json', '\.md', '\.xml', '\.html', '\.tsv', '\.pdf', '\.docx', '\.xlsx'\]\)/)
   assert.match(api, /readEvidenceResponse\(response, MAX_EVIDENCE_BYTES\)/)
-  assert.match(api, /new TextDecoder\('utf-8', \{ fatal: true \}\)/)
+  assert.match(api, /extractEvidenceText\(bytes, extension\)/)
 })
 
 test('Q&A returns evidence source metadata rather than unsupported conclusions', async () => {

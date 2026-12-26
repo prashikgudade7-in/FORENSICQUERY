@@ -51,6 +51,10 @@ The `forensic-evidence` bucket is private, but its live settings were:
 
 The current backend calls `consume_user_rate_limit` during authentication and uses `search_evidence`, processing columns, and investigation audit tables. Because those dependencies were absent, the current app cannot pass live API smoke tests against this database yet, even though repository CI passes.
 
+### Advisor snapshot
+
+A fresh Supabase advisor check on 2026-12-26 reported no security lints and no critical issues. The performance advisor reported one unindexed foreign key on `evidence_events.actor_id`; the feature branch now adds `evidence_events_actor_id_idx` in the custody migration. Five existing indexes were marked unused, which is expected on an empty/low-traffic project; retain them until workload data supports a safe index review.
+
 ### Safe next step
 
 Prepare a forward-only schema reconciliation migration based on the actual live schema and compare it against every existing policy, constraint, function and index. Back up the project first. Apply changes only after reviewing the migration plan and confirming the target database. Do not reset the project or overwrite its migration history.

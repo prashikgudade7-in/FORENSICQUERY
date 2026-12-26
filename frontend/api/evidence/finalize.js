@@ -1,5 +1,5 @@
 import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
-import { inspectEvidenceBytes } from '../_lib/evidence-file.js'
+import { inspectEvidenceBytes, readEvidenceResponse, MAX_EVIDENCE_BYTES } from '../_lib/evidence-file.js'
 
 const BUCKET = 'forensic-evidence'
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -26,12 +26,12 @@ export default async function handler(req, res) {
     })
     if (!download.ok) return reply(res, 409, { error: 'Upload is not available yet. Finish uploading and retry verification.' })
     const declaredLength = Number(download.headers.get('content-length') || 0)
-    if (declaredLength > 6 * 1024 * 1024) {
+    if (declaredLength > MAX_EVIDENCE_BYTES) {
       await removeObject(auth, evidence.storage_path)
       await markRejected(auth, id, 'File exceeds the allowed size.')
       return reply(res, 400, { error: 'Uploaded file exceeds the 6 MiB limit.' })
     }
-    const bytes = Buffer.from(await download.arrayBuffer())
+    const bytes = await readEvidenceResponse(download, MAX_EVIDENCE_BYTES)
     let verified
     try {
       verified = inspectEvidenceBytes({ bytes, fileName: evidence.file_name, mimeType: evidence.mime_type })

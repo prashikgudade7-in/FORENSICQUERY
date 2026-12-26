@@ -56,7 +56,7 @@ async function getUser(accessToken) {
 }
 export default async function handler(req, res) {
   if (!['GET', 'POST'].includes(req.method)) return methodNotAllowed(res, ['GET', 'POST'])
-  if (req.method === 'POST' && (!originAllowed(req) || req.headers['x-fq-csrf'] !== '1')) return reply(res, 403, { error: 'Request origin or CSRF check failed.' })
+  if (!originAllowed(req) || req.headers['x-fq-csrf'] !== '1') return reply(res, 403, { error: 'Request origin or CSRF check failed.' })
   const jar = cookies(req)
   try {
     if (req.method === 'GET') {

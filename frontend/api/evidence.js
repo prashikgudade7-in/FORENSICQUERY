@@ -79,15 +79,13 @@ export default async function handler(req, res) {
       source: typeof input.source === 'string' ? input.source.trim().slice(0, 500) : '',
       description: typeof input.description === 'string' ? input.description.trim().slice(0, 2000) : '',
       sha256: null,
-      file_name: input.file_name || null,
-      file_size: input.file_size ?? null,
-      mime_type: input.mime_type || null,
       updated_at: new Date().toISOString(),
     }
 
     if (req.method === 'PATCH') {
+      const { investigation_id, name, evidence_type, source, description, updated_at } = metadata
       const rows = await databaseRequest(auth, 'evidence_records', {
-        method: 'PATCH', query: `id=eq.${input.id}&archived_at=is.null`, body: metadata,
+        method: 'PATCH', query: `id=eq.${input.id}&archived_at=is.null`, body: { investigation_id, name, evidence_type, source, description, updated_at },
       })
       if (rows?.[0]) await addEvent(auth, rows[0].id, 'metadata_updated')
       return reply(res, 200, { evidence: rows?.[0] || null })

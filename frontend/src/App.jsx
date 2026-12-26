@@ -113,7 +113,7 @@ function App({ user, onSignOut }) {
       item.file = data.file || (editing && editing.file) || item.file
       if (data.uploadFile) {
         const uploaded = await uploadEvidenceFile(item.id, data.uploadFile)
-        item.file = { ...uploaded, hashedAt: now() }
+        item.file = { ...(data.file || {}), ...uploaded, extractedText: data.file?.extractedText || '', hashedAt: now() }
       }
       setStore(s => ({ ...s, evidence: editing ? s.evidence.map(e => e.id === editing.id ? item : e) : [item, ...s.evidence] }))
       log(editing ? 'Evidence metadata updated' : 'Evidence metadata registered', item.name)

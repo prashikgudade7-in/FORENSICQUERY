@@ -83,3 +83,9 @@ test('search migration returns source-line locators for native and OCR text', as
   assert.match(chain, /WITH ORDINALITY/)
   assert.match(chain, /source_kind IN \('native', 'ocr'\)/)
 })
+
+
+test('indexes evidence event actor foreign keys for audit query performance', async () => {
+  const sql = await readFile(new URL('../../supabase/migrations/20261226170000_ocr_chain_of_custody.sql', import.meta.url), 'utf8')
+  assert.match(sql, /create index if not exists evidence_events_actor_id_idx\s+on public\.evidence_events \(actor_id\)/i)
+})

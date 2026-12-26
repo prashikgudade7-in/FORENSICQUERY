@@ -10,3 +10,27 @@
 @media(max-width:420px){.metric-grid{grid-template-columns:1fr 1fr}.metric-label{font-size:9px}.breadcrumb{font-size:10px}.case-row{flex-wrap:wrap}.case-main{min-width:calc(100% - 50px)}.status-pill{margin-left:42px}.row-more{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{.sidebar,.topbar,.welcome-row,.page-footer,.report-toolbar,.toast{display:none!important}.main-area{margin:0}.page-content{padding:0;max-width:none}.report-panel{border:0;box-shadow:none;padding:0}.report-document{border:0;margin:0;padding:0;max-width:none;color:#111;background:white}.report-document *{color:#111!important}.report-warning{border:1px solid #ccc}}
+
+
+/* Editorial dashboard hero */
+.overview-banner{min-height:245px;display:flex;align-items:stretch;justify-content:space-between;position:relative;overflow:hidden;margin:0 0 17px;padding:27px 31px;border-radius:15px;background:linear-gradient(112deg,#182d3c 0%,#203849 62%,#35434a 100%);color:#f7f1e8;box-shadow:0 15px 35px rgba(20,35,49,.13)}
+.overview-banner:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 55%,rgba(210,143,105,.1));pointer-events:none}
+.overview-banner-copy{position:relative;z-index:1;max-width:510px}
+.banner-kicker{display:flex;align-items:center;gap:8px;color:#d6a486;font:700 8px 'DM Mono',monospace;letter-spacing:1.5px}
+.banner-pulse,.banner-mini-dot{width:7px;height:7px;border-radius:50%;background:#72c5a5;box-shadow:0 0 0 4px rgba(114,197,165,.13)}
+.overview-banner h2{font:800 clamp(25px,3vw,35px)/1.13 Manrope,sans-serif;letter-spacing:-1.2px;margin:17px 0 9px;color:#fff8ef}
+.overview-banner h2 em{font-style:normal;color:#e3a27c}
+.overview-banner p{max-width:420px;color:#b8c4cb;font-size:10px;line-height:1.75}
+.banner-actions{display:flex;align-items:center;gap:17px;margin-top:18px}
+.banner-primary,.banner-secondary{display:inline-flex;align-items:center;gap:7px;border:0;font-size:9px;font-weight:700}
+.banner-primary{background:#c4774f;color:#fff;padding:10px 13px;border-radius:7px}
+.banner-primary:hover{background:#d0875f}
+.banner-secondary{background:transparent;color:#e6b18f;padding:8px 0}
+.banner-art{width:34%;min-width:220px;position:relative;display:grid;place-items:center}
+.banner-seal{width:126px;height:126px;border:1px solid rgba(227,162,124,.55);border-radius:50%;display:grid;place-items:center;color:#e3a27c;position:relative;background:radial-gradient(circle,rgba(227,162,124,.13),transparent 67%);box-shadow:0 0 0 15px rgba(227,162,124,.035),0 0 0 31px rgba(227,162,124,.025)}
+.banner-seal span{position:absolute;bottom:22px;font:8px 'DM Mono',monospace;letter-spacing:2px;color:#d7ad93}
+.orbit{position:absolute;border:1px solid rgba(227,162,124,.2);border-radius:50%;transform:rotate(-28deg)}
+.orbit-one{width:230px;height:85px}.orbit-two{width:190px;height:145px;transform:rotate(48deg)}
+.banner-float{position:absolute;display:flex;align-items:center;gap:7px;background:rgba(13,27,38,.82);border:1px solid rgba(220,184,158,.2);padding:8px 10px;border-radius:7px;color:#e8e3db;font:8px 'DM Mono',monospace;box-shadow:0 7px 20px rgba(0,0,0,.15)}
+.banner-float-top{top:24px;right:0}.banner-float-top svg{color:#77c5a6}.banner-float-bottom{bottom:20px;left:0}.banner-mini-dot{width:6px;height:6px;box-shadow:none}
+@media(max-width:760px){.overview-banner{min-height:0;padding:22px}.banner-art{display:none}.overview-banner h2{font-size:27px}.banner-actions{gap:12px;flex-wrap:wrap}}

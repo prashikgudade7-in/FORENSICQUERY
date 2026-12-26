@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { loadWorkspace, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, createEvidenceUpload, finalizeEvidenceUpload, getEvidenceDownload, processEvidence, askEvidence, loadTimeline, loadContradictions, searchEvidence, recordReportGeneration, runEvidenceOcr, verifyEvidenceIntegrity, verifyEvidenceChain } from './lib/data.js'
+import { loadWorkspace, saveInvestigation, deleteInvestigation, saveEvidence, archiveEvidence, createEvidenceUpload, finalizeEvidenceUpload, getEvidenceDownload, getEvidenceTextPreview, processEvidence, askEvidence, loadTimeline, loadContradictions, searchEvidence, recordReportGeneration, runEvidenceOcr, verifyEvidenceIntegrity, verifyEvidenceChain } from './lib/data.js'
 import {
   Activity, AlertTriangle, Archive, ArrowDownToLine, ArrowUpRight, Bell, BookOpen,
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, Clock3, FileSearch, FileText,
@@ -50,6 +50,8 @@ function App({ user, onSignOut }) {
   const [preview, setPreview] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [previewBusy, setPreviewBusy] = useState(false)
+  const [previewText, setPreviewText] = useState(null)
+  const [previewTextBusy, setPreviewTextBusy] = useState(false)
   const [ocrBusy, setOcrBusy] = useState('')
   const [chainStatus, setChainStatus] = useState('idle')
   useEffect(() => {
@@ -149,7 +151,7 @@ function App({ user, onSignOut }) {
   }
 
   const openPreview = async (item) => {
-    setPreview(item); setPreviewUrl(''); setPreviewBusy(true)
+    setPreview(item); setPreviewUrl(''); setPreviewText(null); setPreviewTextBusy(false); setPreviewBusy(true)
     try {
       const result = await getEvidenceDownload(item.id, 'preview')
       setPreviewUrl(result.download_url)
@@ -157,6 +159,16 @@ function App({ user, onSignOut }) {
       setPreview(null)
       setNotice('Preview failed: ' + error.message)
     } finally { setPreviewBusy(false) }
+  }
+  const loadPreviewText = async () => {
+    if (!preview?.id || previewTextBusy) return
+    setPreviewTextBusy(true)
+    try {
+      const result = await getEvidenceTextPreview(preview.id)
+      setPreviewText(result)
+    } catch (error) {
+      setNotice('Extracted text unavailable: ' + error.message)
+    } finally { setPreviewTextBusy(false) }
   }
   const runOcr = async (item) => {
     if (!confirm('This sends the selected private file to the external OCR.space service for text recognition. Continue only if you are authorized to share this file with that provider.')) return
@@ -266,10 +278,14 @@ function App({ user, onSignOut }) {
       </div>
     </main>
     {modal && <Modal title={modal==='case'?(editing?'Edit investigation':'New investigation'):(editing?'Edit evidence record':'Add evidence record')} onClose={()=>{setModal(null);setEditing(null)}}><RecordForm type={modal} initial={editing} cases={store.cases} onCancel={()=>{setModal(null);setEditing(null)}} onSave={modal==='case'?addCase:addEvidence} onFile={file=>setNotice(`Selected ${file.name} (${formatBytes(file.size)})`)}/></Modal>}
-    {preview && <div className="modal-backdrop preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setPreview(null); setPreviewUrl('') } }}>
+    {preview && <div className="modal-backdrop preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setPreview(null); setPreviewUrl(''); setPreviewText(null) } }}>
       <section className="modal preview-dialog" role="dialog" aria-modal="true" aria-label={'Evidence preview: ' + preview.name} onMouseDown={event => event.stopPropagation()}>
         <div className="modal-top"><div><div className="section-kicker">PRIVATE EVIDENCE PREVIEW</div><h2>{preview.name}</h2><p className="preview-meta">{preview.file?.name || 'Evidence file'} · {preview.id}</p></div><button className="icon-btn" onClick={() => {setPreview(null);setPreviewUrl('')}} aria-label="Close preview"><X size={18}/></button></div>
-        <div className="preview-content">{previewBusy ? <p>Opening private preview…</p> : previewUrl && (preview.file?.type === 'application/pdf' || preview.file?.type?.startsWith('text/') || ['application/json','application/xml'].includes(preview.file?.type)) ? <iframe title={preview.name} src={previewUrl} sandbox="allow-same-origin"/> : previewUrl && preview.file?.type?.startsWith('image/') ? <img src={previewUrl} alt={preview.name}/> : previewUrl && preview.file?.type?.startsWith('audio/') ? <audio controls src={previewUrl}/> : previewUrl && preview.file?.type === 'video/mp4' ? <video controls src={previewUrl}/> : preview.file?.extractedText ? <pre>{preview.file.extractedText}</pre> : <p>No in-app preview is available for this file format. Download the original to inspect it.</p>}</div>
+        <div className="preview-content">{previewBusy ? <p>Opening private preview…</p> : previewUrl && (preview.file?.type === 'application/pdf' || preview.file?.type?.startsWith('text/') || ['application/json','application/xml'].includes(preview.file?.type)) ? <iframe title={preview.name} src={previewUrl} sandbox="allow-same-origin"/> : previewUrl && preview.file?.type?.startsWith('image/') ? <img src={previewUrl} alt={preview.name}/> : previewUrl && preview.file?.type?.startsWith('audio/') ? <audio controls src={previewUrl}/> : previewUrl && preview.file?.type === 'video/mp4' ? <video controls src={previewUrl}/> : preview.file?.extractedText ? <pre>{preview.file.extractedText}</pre> : <p>No inline renderer is available for this file format. You can still inspect its indexed text below or download the original.</p>}</div>
+        <section className="preview-extracted">
+          <div className="preview-extracted-head"><div><span className="section-kicker">INDEXED TEXT</span><strong>{previewText ? `${previewText.line_count} lines · ${previewText.extraction_method} extraction` : 'On-demand text preview'}</strong></div><button className="secondary-btn" disabled={previewTextBusy} onClick={loadPreviewText}><FileText size={14}/>{previewTextBusy ? 'Loading…' : previewText ? 'Refresh text' : 'View extracted text'}</button></div>
+          {previewText && <><pre>{previewText.text}</pre>{previewText.truncated && <small>Preview capped at 50,000 characters. The indexed record retains the full supported extraction.</small>}</>}
+        </section>
         <div className="preview-footer"><span>Short-lived private link. Verify every transcription against the original.</span><button className="secondary-btn" onClick={async () => { try { const result = await getEvidenceDownload(preview.id); window.location.assign(result.download_url) } catch (error) { setNotice('Download failed: ' + error.message) } }}><Download size={14}/> Download original</button></div>
       </section>
     </div>}

@@ -75,15 +75,15 @@ function App({ user, onSignOut }) {
       const item = await saveInvestigation(data, editing && editing.id)
       setStore(s => ({ ...s, cases: editing ? s.cases.map(c => c.id === editing.id ? item : c) : [item, ...s.cases] }))
       log(editing ? 'Investigation updated' : 'Investigation created', item.title)
-      setModal(null); setEditing(null); setNotice('Investigation saved to database')
+      setModal(null); setEditing(null); setNotice(item.auditRecorded ? 'Investigation saved to database' : 'Investigation saved, but its audit event could not be recorded')
     } catch (error) { setNotice('Save failed: ' + error.message) }
   }
   const deleteCase = async (item) => {
     if (!confirm('Delete "' + item.title + '"? This is allowed only after every linked evidence record has been reassigned or removed.')) return
     try {
-      await deleteInvestigation(item.id)
+      const result = await deleteInvestigation(item.id)
       setStore(s => ({ ...s, cases: s.cases.filter(c => c.id !== item.id) }))
-      log('Investigation deleted', item.title); setNotice('Investigation deleted from database')
+      log('Investigation deleted', item.title); setNotice(result.audit_recorded ? 'Investigation deleted from database' : 'Investigation deleted, but its audit event could not be recorded')
     } catch (error) { setNotice('Delete failed: ' + error.message) }
   }
   const addEvidence = async (data) => {
@@ -114,7 +114,7 @@ function App({ user, onSignOut }) {
       }
       setStore(s => ({ ...s, evidence: editing ? s.evidence.map(e => e.id === editing.id ? item : e) : [item, ...s.evidence] }))
       log(editing ? 'Evidence metadata updated' : 'Evidence metadata registered', item.name)
-      setModal(null); setEditing(null); setNotice(processingNotice || (data.uploadFile ? 'File uploaded and verified by the server' : 'Evidence metadata saved without a file'))
+      setModal(null); setEditing(null); setNotice(processingNotice || (!item.auditRecorded ? 'Evidence saved, but its audit event could not be recorded' : (data.uploadFile ? 'File uploaded and verified by the server' : 'Evidence metadata saved without a file')))
     } catch (error) {
       if (pendingUploadId) await archiveEvidence(pendingUploadId).catch(() => {})
       setNotice('Evidence save failed: ' + error.message)
@@ -123,9 +123,9 @@ function App({ user, onSignOut }) {
   const removeEvidence = async (item) => {
     if (!confirm('Archive evidence record "' + item.name + '"? Its audit history will be retained.')) return
     try {
-      await archiveEvidence(item.id)
+      const result = await archiveEvidence(item.id)
       setStore(s => ({ ...s, evidence: s.evidence.filter(e => e.id !== item.id) }))
-      log('Evidence record archived', item.name); setNotice('Evidence archived; audit history retained')
+      log('Evidence record archived', item.name); setNotice(result.audit_recorded ? 'Evidence archived; audit history retained' : 'Evidence archived, but its audit event could not be recorded')
     } catch (error) { setNotice('Archive failed: ' + error.message) }
   }
   const ask = async () => {

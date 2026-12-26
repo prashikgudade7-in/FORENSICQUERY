@@ -14,7 +14,16 @@ export default async function handler(req, res) {
     }
     const filters = ['select=id,evidence_id,actor_id,event_type,details,created_at', 'order=created_at.desc', 'limit=100']
     if (evidenceId) filters.push(`evidence_id=eq.${evidenceId}`)
-    const events = await databaseRequest(auth, 'evidence_events', { query: filters.join('&') })
+    const [evidenceEvents, investigationEvents] = await Promise.all([
+      databaseRequest(auth, 'evidence_events', { query: filters.join('&') }),
+      evidenceId ? Promise.resolve([]) : databaseRequest(auth, 'investigation_events', {
+        query: 'select=id,investigation_id,actor_id,event_type,details,created_at&order=created_at.desc&limit=100',
+      }),
+    ])
+    const events = [
+      ...(evidenceEvents || []).map(event => ({ ...event, scope: 'evidence' })),
+      ...(investigationEvents || []).map(event => ({ ...event, evidence_id: null, scope: 'investigation' })),
+    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 100)
     return reply(res, 200, { events: events || [] })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))

@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     try {
       events = await databaseRequest(auth, 'evidence_events', { query: 'select=id,evidence_id,actor_id,event_type,details,created_at,chain_sequence,previous_event_hash,event_hash&order=created_at.desc&limit=100' })
     } catch (error) {
-      if (!String(error.message).includes('column') || !String(error.message).includes('does not exist')) throw error
+      if (!/chain_sequence|previous_event_hash|event_hash|schema cache|does not exist/i.test(String(error.message))) throw error
       events = await databaseRequest(auth, 'evidence_events', { query: 'select=id,evidence_id,actor_id,event_type,details,created_at&order=created_at.desc&limit=100' })
     }
     return reply(res, 200, { events: events || [] })

@@ -40,7 +40,7 @@ export async function authenticate(req) {
     const user = await response.json()
     if (!user?.id) return { error: 'Unable to identify the authenticated user.', status: 401 }
 
-    if (process.env.REQUIRE_MFA === 'true') {
+    {
       const payload = token.split('.')[1]
       let claims
       try { claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) } catch { claims = null }

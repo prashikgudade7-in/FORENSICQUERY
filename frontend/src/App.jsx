@@ -54,7 +54,7 @@ function formatBytes(bytes = 0) {
 }
 function App() {
   const [store, setStore] = useState(loadStore)
-  const [theme, setTheme] = useState(() => localStorage.getItem('forensicquery-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+  const [theme, setTheme] = useState(() => localStorage.getItem('forensicquery-theme') || 'light')
   const [active, setActive] = useState('Overview')
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(null)

@@ -277,6 +277,7 @@ function EvidenceAuditTrail({ events, evidence, onVerifyChain, chainStatus }) {
     integrity_check_failed: 'File integrity mismatch',
     metadata_updated: 'Evidence metadata updated',
     file_uploaded: 'Evidence file uploaded',
+    file_accessed: 'Private evidence file accessed',
     archived: 'Evidence record archived',
   }
   return <section className="panel analysis-panel audit-panel">
@@ -288,7 +289,7 @@ function EvidenceAuditTrail({ events, evidence, onVerifyChain, chainStatus }) {
       const name = evidenceNames.get(event.evidenceId) || detail.file_name || 'Evidence record'
       const description = event.type === 'file_uploaded'
         ? [detail.file_name, Number.isFinite(detail.file_size) ? formatBytes(detail.file_size) : null, detail.mime_type, detail.extraction_status === 'extracted' ? `Text extracted: ${detail.extracted_characters || 0} characters` : detail.extraction_status === 'no_text_found' ? 'No readable text found' : detail.extraction_status === 'extraction_failed' ? 'Text extraction failed' : null].filter(Boolean).join(' · ')
-        : typeof detail.note === 'string' ? detail.note : event.type === 'metadata_updated' ? 'Record fields were changed.' : ''
+        : typeof detail.note === 'string' ? detail.note : detail.access_method ? 'Private signed URL issued for ' + (detail.file_name || 'stored evidence') + ' (60-second expiry).' : detail.method ? 'OCR provider: ' + detail.provider + ' · ' + (detail.characters || 0) + ' extracted characters.' : detail.checked_at ? 'SHA-256 rechecked at ' + detail.checked_at + '.' : event.type === 'metadata_updated' ? 'Record fields were changed.' : ''
       return <article className="audit-row" key={event.id}>
         <span className="audit-marker"><Activity size={14}/></span>
         <div className="audit-copy"><strong>{title}</strong><span>{name}{event.evidenceId ? ` · ${event.evidenceId}` : ''}</span>{description && <small>{description}</small>}{event.chainSequence != null && <small>Chain #{event.chainSequence} · SHA-256 {event.eventHash ? event.eventHash.slice(0,24) + '…' : 'pending'}</small>}</div>

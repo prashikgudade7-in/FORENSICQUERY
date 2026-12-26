@@ -73,3 +73,12 @@ test('root release migrations include OCR event types and a one-time verified up
   assert.match(chain, /NEW\.upload_status = 'verified' AND NEW\.file_verified_at IS NOT NULL/)
   assert.match(chain, /prevent_evidence_event_mutation/)
 })
+
+
+test('search migration returns source-line locators for native and OCR text', async () => {
+  const chain = await readFile(new URL('../../supabase/migrations/20261226170000_ocr_chain_of_custody.sql', import.meta.url), 'utf8')
+  assert.match(chain, /line_number integer/)
+  assert.match(chain, /extraction_method text/)
+  assert.match(chain, /first_highlight/)
+  assert.match(chain, /source_kind IN \('native', 'ocr'\)/)
+})

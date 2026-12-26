@@ -79,6 +79,7 @@ test('search migration returns source-line locators for native and OCR text', as
   const chain = await readFile(new URL('../../supabase/migrations/20261226170000_ocr_chain_of_custody.sql', import.meta.url), 'utf8')
   assert.match(chain, /line_number integer/)
   assert.match(chain, /extraction_method text/)
-  assert.match(chain, /first_highlight/)
+  assert.match(chain, /regexp_split_to_table/)
+  assert.match(chain, /WITH ORDINALITY/)
   assert.match(chain, /source_kind IN \('native', 'ocr'\)/)
 })

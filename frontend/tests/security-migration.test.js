@@ -15,6 +15,6 @@ test('security migration adds actor_id before actor-scoped audit policy', async 
 test('security migration permits the audit event types emitted by the API', async () => {
   const sql = await readFile(new URL('../supabase/migrations/20261226000300_security_controls.sql', import.meta.url), 'utf8')
   for (const eventType of ['registered', 'viewed', 'exported', 'hash_checked', 'transferred', 'note_added', 'archived', 'metadata_updated']) {
-    assert.match(sql, new RegExp(`'\u0024{eventType}'`))
+    assert.match(sql, new RegExp("'" + eventType + "'"))
   }
 })

@@ -116,9 +116,12 @@ function App({ user, onSignOut }) {
         try {
           await processEvidence(item.id)
           item = { ...item, processingStatus: 'processed' }
-        } catch {
-          item = { ...item, processingStatus: 'unsupported' }
-          processingNotice = 'File uploaded and verified; text extraction is not supported for this format yet.'
+        } catch (processingError) {
+          const unsupported = processingError.status === 415
+          item = { ...item, processingStatus: unsupported ? 'unsupported' : 'failed' }
+          processingNotice = unsupported
+            ? 'File uploaded and verified; text extraction is not supported for this format yet.'
+            : 'File uploaded and verified; document processing could not complete: ' + processingError.message
         }
       } else {
         item = await saveEvidence(data, editing && editing.id)

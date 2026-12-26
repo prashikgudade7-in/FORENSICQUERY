@@ -1,6 +1,8 @@
 import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const categories = new Set(['Digital forensics', 'Document analysis', 'Timeline analysis', 'Incident review', 'Other'])
+const statuses = new Set(['Active', 'In review', 'Evidence pending', 'Closed'])
 
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) return methodNotAllowed(res, ['GET', 'POST', 'PATCH', 'DELETE'])
@@ -15,33 +17,36 @@ export default async function handler(req, res) {
       return reply(res, 200, { investigations: rows })
     }
 
-    const input = req.body || {}
+    const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
     if (req.method === 'DELETE' || req.method === 'PATCH') {
       if (!idPattern.test(input.id || '')) return reply(res, 400, { error: 'A valid investigation id is required.' })
       if (req.method === 'DELETE') {
-        await databaseRequest(auth, 'investigations', { method: 'DELETE', query: `id=eq.${encodeURIComponent(input.id)}`, prefer: 'return=minimal' })
+        await databaseRequest(auth, 'investigations', { method: 'DELETE', query: `id=eq.${input.id}`, prefer: 'return=minimal' })
         return reply(res, 200, { success: true })
       }
-      if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) return reply(res, 400, { error: 'Title is required and must be 120 characters or fewer.' })
-      const description = typeof input.description === 'string' ? input.description : ''
-      if (description.length > 1000) return reply(res, 400, { error: 'Description must be 1,000 characters or fewer.' })
+    }
+
+    if (typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 120) {
+      return reply(res, 400, { error: 'Title is required and must be 120 characters or fewer.' })
+    }
+    const description = typeof input.description === 'string' ? input.description.trim() : ''
+    if (description.length > 1000) return reply(res, 400, { error: 'Description must be 1,000 characters or fewer.' })
+    const category = input.category || 'Digital forensics'
+    const status = input.status || 'Active'
+    if (!categories.has(category) || !statuses.has(status)) return reply(res, 400, { error: 'Category or status is not supported.' })
+
+    const values = { title: input.title.trim(), category, status, description, updated_at: new Date().toISOString() }
+    if (req.method === 'PATCH') {
       const rows = await databaseRequest(auth, 'investigations', {
-        method: 'PATCH',
-        query: `id=eq.${encodeURIComponent(input.id)}`,
-        body: { title: input.title.trim(), category: input.category || 'Digital forensics', status: input.status || 'Active', description: description.trim(), updated_at: new Date().toISOString() },
+        method: 'PATCH', query: `id=eq.${input.id}`, body: values,
       })
       return reply(res, 200, { investigation: rows?.[0] || null })
     }
-
-    if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) return reply(res, 400, { error: 'Title is required and must be 120 characters or fewer.' })
-    const description = typeof input.description === 'string' ? input.description : ''
-    if (description.length > 1000) return reply(res, 400, { error: 'Description must be 1,000 characters or fewer.' })
     const rows = await databaseRequest(auth, 'investigations', {
-      method: 'POST',
-      body: { owner_id: auth.user.id, title: input.title.trim(), category: input.category || 'Digital forensics', status: input.status || 'Active', description: description.trim() },
+      method: 'POST', body: { ...values, owner_id: auth.user.id },
     })
     return reply(res, 201, { investigation: rows?.[0] })
   } catch (error) {
-    return reply(res, error.status || 500, safeError(error))
+    return reply(res, error.status || 503, safeError(error))
   }
 }

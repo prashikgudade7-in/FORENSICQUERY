@@ -35,7 +35,7 @@ export default async function handler(req, res) {
       relevance: row.relevance,
     }))
     let answer = sources.length
-      ? `I found ${sources.length} indexed evidence source(s) matching your question. The excerpts below are retrieved from your verified evidence records; they are not, by themselves, proof of a conclusion. Compare the original files and surrounding context before drawing findings.`
+      ? `I found ${sources.length} indexed evidence record(s) matching your question. Excerpts may come from record metadata or extracted text; uploaded file content is indexed only after server-side verification. They are not, by themselves, proof of a conclusion. Compare the original files and surrounding context before drawing findings.`
       : 'No indexed evidence matched this question. Upload and process supported text files (TXT, LOG, CSV or JSON), or search using different terms. No conclusion can be established from the current index.'
     let mode = 'source-retrieval'
     let aiStatus = process.env.AI_GATEWAY_ENABLED === 'true' ? 'unavailable' : 'disabled'

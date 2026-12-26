@@ -214,7 +214,7 @@ BEFORE UPDATE ON public.evidence_records
 FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_file_metadata_replacement();
 
 
--- Return the first original-text line matching the same full-text query.
+-- Return the first indexed-text line matching the same full-text query.
 -- Metadata-only matches and cross-line-only matches intentionally have no line.
 DROP FUNCTION IF EXISTS public.search_evidence(text, integer);
 CREATE FUNCTION public.search_evidence(

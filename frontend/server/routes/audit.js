@@ -15,10 +15,14 @@ export default async function handler(req, res) {
     const filters = ['select=id,evidence_id,actor_id,event_type,details,created_at', 'order=created_at.desc', 'limit=100']
     if (evidenceId) filters.push(`evidence_id=eq.${evidenceId}`)
     let evidenceEvents
+    const chainFilters = [
+      'select=id,evidence_id,actor_id,event_type,details,created_at,chain_sequence,previous_event_hash,event_hash',
+      'order=created_at.desc',
+      'limit=100',
+    ]
+    if (evidenceId) chainFilters.push(`evidence_id=eq.${evidenceId}`)
     try {
-      evidenceEvents = await databaseRequest(auth, 'evidence_events', {
-        query: filters.join('&') + ',chain_sequence,previous_event_hash,event_hash',
-      })
+      evidenceEvents = await databaseRequest(auth, 'evidence_events', { query: chainFilters.join('&') })
     } catch (error) {
       if (!/chain_sequence|previous_event_hash|event_hash|schema cache|does not exist/i.test(String(error.message))) throw error
       evidenceEvents = await databaseRequest(auth, 'evidence_events', { query: filters.join('&') })

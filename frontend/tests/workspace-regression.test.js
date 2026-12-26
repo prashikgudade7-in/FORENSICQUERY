@@ -109,7 +109,8 @@ test('processing and download actions emit append-only evidence audit events', a
   const processApi = await readFile(new URL('../server/routes/evidence/process.js', import.meta.url), 'utf8')
   const downloadApi = await readFile(new URL('../server/routes/evidence/download.js', import.meta.url), 'utf8')
   assert.match(processApi, /event_type: 'processed'/)
-  assert.match(downloadApi, /event_type: 'exported'/)
+  assert.match(downloadApi, /const purpose = req\.body\?\.purpose === 'preview' \? 'preview' : 'download'/)
+  assert.match(downloadApi, /event_type: purpose === 'preview' \? 'viewed' : 'exported'/)
   assert.match(downloadApi, /audit_recorded: auditRecorded/)
 })
 

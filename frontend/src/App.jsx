@@ -214,13 +214,14 @@ function App({ user, onSignOut }) {
   const filteredEvidence = store.evidence.filter(e => `${e.id} ${e.name} ${e.type} ${e.source}`.toLowerCase().includes(query.toLowerCase()))
   const metrics = [{ icon: BriefcaseBusiness, label: 'Investigations', value: store.cases.length }, { icon: Archive, label: 'Evidence records', value: store.evidence.length }, { icon: FileSearch, label: 'AI queries this session', value: chat.filter(m => m.role === 'user').length }, { icon: AlertTriangle, label: 'Unverified records', value: store.evidence.filter(e => e.integrity !== 'Verified').length }]
   const heading = { Overview: 'Investigation overview', Investigations: 'Investigations', 'Evidence vault': 'Evidence vault', 'AI investigation': 'AI investigation', Analysis: 'Evidence analysis', Reports: 'Investigation reports', Settings: 'Workspace settings' }[active]
-  const auditReportExport = async (reportType) => {
+  const auditReportExport = async (reportType, reportSha256 = null) => {
     const result = await recordReportGeneration({
       investigation_count: store.cases.length,
       evidence_count: store.evidence.length,
       timeline_count: analysis.timeline.length,
       contradiction_count: analysis.contradictions.length,
       report_type: reportType,
+      ...(reportSha256 ? { report_sha256: reportSha256 } : {}),
     })
     if (result.event) {
       setStore(s => ({
@@ -240,9 +241,17 @@ function App({ user, onSignOut }) {
     window.print()
   }
   const exportData = async () => {
-    try { await auditReportExport('json') }
+    const payload = { schema_version: 1, generated_at: now(), ...store, analysis }
+    const serialized = JSON.stringify(payload, null, 2)
+    let reportSha256 = null
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized))
+      reportSha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    } catch { /* JSON export remains available if Web Crypto is unavailable. */ }
+    try { await auditReportExport('json', reportSha256) }
     catch (error) { setNotice('JSON export is ready, but its audit event could not be recorded: ' + error.message) }
-    const blob = new Blob([JSON.stringify({ ...store, analysis }, null, 2)], { type: 'application/json' })
+    const report = { ...payload, ...(reportSha256 ? { report_sha256: reportSha256 } : {}) }
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

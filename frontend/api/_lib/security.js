@@ -94,16 +94,18 @@ export function checkBodySize(req) {
   }
 }
 
-export async function rateLimit(req, action, identity = '') {
+export async function rateLimit(req, action, token = '') {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY
-  if (!url || !key) return false
-  const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim()
-  const rateKey = createHash('sha256').update(`${action}: ${ip}: ${identity.toLowerCase()}`).digest('hex')
-  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/consume_auth_rate_limit`, {
+  if (!url || !key || !token) return false
+  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/consume_user_rate_limit`, {
     method: 'POST',
-    headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_rate_key: rateKey, p_limit: action === 'signin' ? 8 : action === 'signup' ? 5 : action === 'upload' ? 10 : action === 'ai' ? 5 : action === 'process' ? 20 : action === 'download' ? 30 : action === 'search' ? 60 : action === 'report' ? 5 : 120, p_window_seconds: action === 'signin' ? 900 : action === 'signup' ? 3600 : action === 'upload' || action === 'process' || action === 'download' ? 3600 : 60 }),
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_action: action }),
     signal: AbortSignal.timeout(5000),
   })
   if (!response.ok) return null

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { extractTimeline, findPotentialContradictions } from '../api/_lib/analysis.js'
+import { extractTimeline, findPotentialContradictions } from '../server/routes/_lib/analysis.js'
 
 const records = [
   {

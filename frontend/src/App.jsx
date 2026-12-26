@@ -32,12 +32,6 @@ function loadStore() {
 }
 function saveStore(data) { localStorage.setItem(KEY, JSON.stringify(data)) }
 function stamp() { return new Date().toLocaleString() }
-async function sha256File(file) {
-  if (!globalThis.crypto?.subtle) throw new Error('Secure browser cryptography is unavailable. Open the app over HTTPS or localhost.')
-  const bytes = await file.arrayBuffer()
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
-}
 function analyseEvidenceText(text = '') {
   const rules = [
     { label: 'Authentication failure wording', pattern: /failed login|login failed|authentication failed|invalid password|unauthori[sz]ed login/i, severity: 'Review' },
@@ -185,10 +179,9 @@ function RecordForm({type,initial,cases,onSave,onCancel}) {
     setError('')
     setSaving(true)
     try {
-      let fileMetadata=initial?.file || null
       if(type==='evidence' && selectedFile) {
-        if(selectedFile.size > 25 * 1024 * 1024) throw new Error('Please choose a file smaller than 25 MB for this browser-based hashing step.')
-        const supportedText = /\\.(txt|log|csv|json)$/i.test(selectedFile.name) || /text\\/|json/i.test(selectedFile.type); const extractedText = supportedText ? (await selectedFile.text()).slice(0, 200000) : ''; fileMetadata={name:selectedFile.name,size:selectedFile.size,type:selectedFile.type,lastModified:selectedFile.lastModified,sha256:await sha256File(selectedFile),hashedAt:now(),extractedText}
+        if(selectedFile.size > 6 * 1024 * 1024) throw new Error('Files must be 6 MiB or smaller. Resumable uploads are not enabled.')
+        if(initial) throw new Error('Create a new evidence record to attach a file. Existing verified objects are immutable.')
       }
       await onSave(type==='case'
         ? {title:form.title.trim(),type:form.type,status:form.status,description:form.description.trim()}

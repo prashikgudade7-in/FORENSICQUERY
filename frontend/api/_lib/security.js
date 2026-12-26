@@ -19,10 +19,16 @@ function cookieOptions(req, httpOnly, maxAge) {
   return `Path=/; SameSite=Lax; Max-Age=${maxAge}; ${httpOnly ? 'HttpOnly; ' : ''}${secure ? 'Secure; ' : ''}`
 }
 
+function appendSetCookies(res, cookiesToAppend) {
+  const current = res.getHeader('Set-Cookie')
+  const existing = Array.isArray(current) ? current : current ? [current] : []
+  res.setHeader('Set-Cookie', [...existing, ...cookiesToAppend])
+}
+
 export function setSessionCookies(res, req, session) {
   const options = cookieOptions(req, true, Math.max(60, Math.min(Number(session.expires_in) || 3600, 86400)))
   const refreshOptions = cookieOptions(req, true, 60 * 60 * 24 * 30)
-  res.setHeader('Set-Cookie', [
+  appendSetCookies(res, [
     `${ACCESS_COOKIE}=${encodeURIComponent(session.access_token)}; ${options}`,
     `${REFRESH_COOKIE}=${encodeURIComponent(session.refresh_token)}; ${refreshOptions}`,
   ])
@@ -30,7 +36,7 @@ export function setSessionCookies(res, req, session) {
 
 export function clearSessionCookies(res, req) {
   const expired = cookieOptions(req, true, 0)
-  res.setHeader('Set-Cookie', [
+  appendSetCookies(res, [
     `${ACCESS_COOKIE}=; ${expired}`,
     `${REFRESH_COOKIE}=; ${expired}`,
   ])

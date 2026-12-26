@@ -50,3 +50,18 @@ test('analysis applies bounded work and result limits to dense documents', () =>
   assert.ok(timeline.length <= 500)
   assert.ok(contradictions.length <= 100)
 })
+
+
+test('timeline and contradiction analysis can use OCR-only extracted text', () => {
+  const ocrRecords = [
+    { id: 'ocr-a', name: 'OCR auth log A', file_name: 'scan-a.pdf', ocr_text: '2026-12-26T10:00:00Z access granted for alice' },
+    { id: 'ocr-b', name: 'OCR auth log B', file_name: 'scan-b.pdf', ocr_text: '2026-12-26T10:05:00Z access denied for alice' },
+  ]
+  const events = extractTimeline(ocrRecords)
+  assert.equal(events.length, 2)
+  assert.equal(events[0].evidenceId, 'ocr-a')
+  const candidates = findPotentialContradictions(ocrRecords)
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].first.evidenceId, 'ocr-a')
+  assert.equal(candidates[0].second.evidenceId, 'ocr-b')
+})

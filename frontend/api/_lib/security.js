@@ -59,7 +59,7 @@ export function assertSameOrigin(req) {
   const origin = req.headers.origin
   let allowed = []
   if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL) {
-    allowed = [\`https://\${process.env.VERCEL_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')}\`]
+    allowed = ['https://' + process.env.VERCEL_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')]
   } else if (process.env.APP_ORIGIN) {
     allowed = [process.env.APP_ORIGIN.replace(/\/$/, '')]
   } else if (process.env.NODE_ENV !== 'production') {

@@ -1,3 +1,4 @@
+try { localStorage.removeItem('forensicquery-auth-v1') } catch {}
 let currentUser = null
 const CSRF_HEADER = { 'X-FQ-CSRF': '1' }
 
@@ -5,7 +6,7 @@ async function api(path, body) {
   const response = await fetch(path, {
     method: body ? 'POST' : 'GET',
     credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json', ...CSRF_HEADER } : {},
+    headers: { ...CSRF_HEADER, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   })
   const data = await response.json().catch(() => ({}))

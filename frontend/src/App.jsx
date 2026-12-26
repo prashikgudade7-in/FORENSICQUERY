@@ -83,19 +83,21 @@ function App({ user, onSignOut }) {
     } catch (error) { setNotice('Save failed: ' + error.message) }
   }
   const deleteCase = async (item) => {
-    if (!confirm('Delete "' + item.title + '"? Linked evidence will be retained and unlinked.')) return
+    if (!confirm('Delete "' + item.title + '"? This is allowed only after every linked evidence record has been reassigned or removed.')) return
     try {
       await deleteInvestigation(item.id)
-      setStore(s => ({ ...s, cases: s.cases.filter(c => c.id !== item.id), evidence: s.evidence.map(e => e.caseId === item.id ? { ...e, caseId: '' } : e) }))
+      setStore(s => ({ ...s, cases: s.cases.filter(c => c.id !== item.id) }))
       log('Investigation deleted', item.title); setNotice('Investigation deleted from database')
     } catch (error) { setNotice('Delete failed: ' + error.message) }
   }
   const addEvidence = async (data) => {
+    let pendingUploadId = null
     try {
       let item
       if (data.uploadFile) {
         if (editing) throw new Error('Create a new evidence record to attach a new file; verified objects are immutable.')
         const intent = await createEvidenceUpload(data)
+        pendingUploadId = intent.evidence.id
         const uploaded = await fetch(intent.upload.url, { method: 'PUT', headers: { 'Content-Type': data.uploadFile.type }, body: data.uploadFile, credentials: 'omit' })
         if (!uploaded.ok) throw new Error('Storage upload failed. The pending evidence record can be retried or archived.')
         item = await finalizeEvidenceUpload(intent.evidence.id)

@@ -1,5 +1,5 @@
 import { supabaseConfig, reply } from '../_lib/supabase.js'
-import { assertSameOrigin, checkBodySize, rateLimit, setSessionCookies, ensureCsrfCookie } from '../_lib/security.js'
+import { assertSameOrigin, checkBodySize, setSessionCookies, ensureCsrfCookie } from '../_lib/security.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'Method not allowed.' })
@@ -10,9 +10,6 @@ export default async function handler(req, res) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 12 || password.length > 128) {
       return reply(res, 400, { error: 'Use a valid email and a password between 12 and 128 characters.' })
     }
-    const limit = await rateLimit(req, 'signup', email)
-    if (limit === null) return reply(res, 503, { error: 'Account-creation protection is temporarily unavailable.' })
-    if (!limit) return reply(res, 429, { error: 'Too many account-creation attempts. Try again later.' })
     const config = supabaseConfig()
     if (config.error) return reply(res, config.status, { error: config.error })
     const response = await fetch(`${config.url}/auth/v1/signup`, {

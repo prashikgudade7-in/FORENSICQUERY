@@ -34,7 +34,13 @@ export async function loadWorkspace() {
   const activity = (audit.events || []).map(event => ({
     id: event.id,
     title: ({ registered: 'Evidence registered', viewed: 'Evidence viewed', processed: 'Evidence processed', exported: 'Evidence exported', hash_checked: 'Evidence integrity checked', transferred: 'Evidence transferred', note_added: 'Evidence note added', archived: 'Evidence archived', metadata_updated: 'Evidence metadata updated', created: 'Investigation created', updated: 'Investigation updated', deleted: 'Investigation deleted', report_generated: 'Report generated' })[event.event_type] || 'Workspace activity',
-    detail: typeof event.details?.note === 'string' ? event.details.note : event.event_type.replaceAll('_', ' '),
+    detail: typeof event.details?.note === 'string'
+      ? event.details.note
+      : (typeof event.details?.title === 'string'
+        ? event.details.title
+        : (event.event_type === 'report_generated'
+          ? `Investigations: ${event.details?.investigation_count ?? 0} · Evidence: ${event.details?.evidence_count ?? 0}`
+          : (event.details?.target_investigation_id || event.event_type.replaceAll('_', ' ')))),
     time: event.created_at,
     evidenceId: event.evidence_id,
     investigationId: event.investigation_id,

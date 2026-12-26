@@ -5,8 +5,8 @@ process.env.NODE_ENV = 'test'
 process.env.SUPABASE_URL = 'https://project.example.test'
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
 
-const { default: timelineHandler } = await import('../api/analysis/timeline.js')
-const { default: contradictionHandler } = await import('../api/analysis/contradictions.js')
+const { default: timelineHandler } = await import('../server/routes/analysis/timeline.js')
+const { default: contradictionHandler } = await import('../server/routes/analysis/contradictions.js')
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const csrfToken = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
 const records = [

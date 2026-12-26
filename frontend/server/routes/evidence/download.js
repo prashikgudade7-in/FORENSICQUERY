@@ -31,14 +31,15 @@ export default async function handler(req, res) {
     const signedUrl = data.signedURL.startsWith('http') ? data.signedURL : `${auth.url}/storage/v1${data.signedURL}`
     const parsed = new URL(signedUrl)
     if (parsed.origin !== auth.url) return reply(res, 502, { error: 'Storage returned an invalid download location.' })
+    const purpose = req.body?.purpose === 'preview' ? 'preview' : 'download'
     let auditRecorded = true
     try {
       await databaseRequest(auth, 'evidence_events', {
         method: 'POST',
         body: {
           owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: id,
-          event_type: 'exported',
-          details: { note: 'A short-lived signed download URL was issued.', expires_in: 60 },
+          event_type: purpose === 'preview' ? 'viewed' : 'exported',
+          details: { note: purpose === 'preview' ? 'A short-lived private preview URL was issued.' : 'A short-lived signed download URL was issued.', access_method: purpose, expires_in: 60 },
         },
       })
     } catch { auditRecorded = false }

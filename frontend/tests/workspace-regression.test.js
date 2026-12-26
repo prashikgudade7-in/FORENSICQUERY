@@ -67,3 +67,26 @@ test('Q&A returns evidence source metadata rather than unsupported conclusions',
   assert.match(api, /sources/)
   assert.match(api, /not, by themselves, proof of a conclusion/)
 })
+
+test('investigation audit migration is owner-scoped and append-only', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000600_investigation_audit.sql', import.meta.url), 'utf8')
+  assert.match(sql, /enable row level security/i)
+  assert.match(sql, /owner_id = \(select auth\.uid\(\)\)/i)
+  assert.match(sql, /actor_id = \(select auth\.uid\(\)\)/i)
+  assert.match(sql, /auth\.jwt\(\)->>'aal'\) = 'aal2'/i)
+  assert.match(sql, /revoke update, delete on public\.investigation_events/i)
+})
+
+test('investigation API records create, update and delete lifecycle events', async () => {
+  const api = await readFile(new URL('../api/investigations.js', import.meta.url), 'utf8')
+  assert.match(api, /recordInvestigationEvent\(auth, rows\[0\]\.id, 'created'/)
+  assert.match(api, /recordInvestigationEvent\(auth, rows\[0\]\.id, 'updated'/)
+  assert.match(api, /recordInvestigationEvent\(auth, null, 'deleted'/)
+})
+
+test('audit API merges evidence and investigation events chronologically', async () => {
+  const api = await readFile(new URL('../api/audit.js', import.meta.url), 'utf8')
+  assert.match(api, /databaseRequest\(auth, 'evidence_events'/)
+  assert.match(api, /databaseRequest\(auth, 'investigation_events'/)
+  assert.match(api, /new Date\(b\.created_at\) - new Date\(a\.created_at\)/)
+})

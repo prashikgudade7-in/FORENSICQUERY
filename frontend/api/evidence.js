@@ -1,4 +1,4 @@
-import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError } from './_lib/supabase.js'
+import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
 const hashPattern = /^[a-f0-9]{64}$/i
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -42,6 +42,7 @@ export default async function handler(req, res) {
       res.setHeader('Retry-After', '60')
       return reply(res, 429, { error: 'Too many requests. Please wait one minute and try again.' })
     }
+    if (!(await requireAal2(auth))) return reply(res, 403, { error: 'AAL2 multi-factor authentication is required for this operation.' })
     if (req.method === 'GET') {
       const rows = await databaseRequest(auth, 'evidence_records', {
         query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,storage_path,extracted_text,ocr_text,ocr_status,extraction_method,extraction_completed_at,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',

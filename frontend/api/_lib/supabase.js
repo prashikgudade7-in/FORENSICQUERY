@@ -56,6 +56,13 @@ export async function authenticate(req) {
   }
 }
 
+export async function enforceActionRateLimit(req, auth, action, res) {
+  const allowed = await rateLimit(req, action, auth.user.id)
+  if (allowed === null) return reply(res, 503, { error: 'Security rate-limit service is unavailable.' })
+  if (!allowed) return reply(res, 429, { error: 'This action is temporarily rate-limited. Please wait and retry.' })
+  return null
+}
+
 export async function databaseRequest(auth, table, { method = 'GET', query = '', body, prefer = 'return=representation' } = {}) {
   const response = await fetch(`${auth.url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
     method,

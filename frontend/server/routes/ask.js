@@ -33,9 +33,12 @@ export default async function handler(req, res) {
       sha256: row.sha256,
       excerpt: row.snippet,
       relevance: row.relevance,
+      lineNumber: row.line_number == null ? null : Number(row.line_number),
+      extractionMethod: row.extraction_method || 'metadata',
     }))
+    const sourceRefs = sources.map(source => source.lineNumber ? `[${source.id}:L${source.lineNumber}]` : `[${source.id}]`).join(', ')
     let answer = sources.length
-      ? `I found ${sources.length} indexed evidence record(s) matching your question. Excerpts may come from record metadata or extracted text; uploaded file content is indexed only after server-side verification. They are not, by themselves, proof of a conclusion. Compare the original files and surrounding context before drawing findings.`
+      ? `I found ${sources.length} indexed evidence record(s) matching your question. Sources: ${sourceRefs}. Excerpts may come from record metadata, native extraction or OCR; uploaded file content is indexed only after server-side verification. They are not, by themselves, proof of a conclusion. Compare the original files and surrounding context before drawing findings.`
       : 'No indexed evidence matched this question. Upload and process supported text files (TXT, LOG, CSV, JSON, Markdown, XML, HTML or TSV), or search using different terms. No conclusion can be established from the current index.'
     let mode = 'source-retrieval'
     let aiStatus = process.env.AI_GATEWAY_ENABLED === 'true' ? 'unavailable' : 'disabled'

@@ -52,7 +52,7 @@ function retrieveEvidence(question, evidence) {
     if (!hits.length) return null
     const metadataHits = terms.filter(term => metadata.toLowerCase().includes(term))
     const lineHits = text.split(/\r?\n/).map((line, index) => ({ line: index + 1, text: line.trim().slice(0, 500), hits: terms.filter(term => line.toLowerCase().includes(term)) })).filter(row => row.hits.length)
-    const frequency = hits.reduce((total, term) => total + Math.min((lower.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\function formatBytes(bytes = 0) {'), 'g')) || []).length, 4), 0)
+    const frequency = hits.reduce((total, term) => total + Math.min(lower.split(term).length - 1, 4), 0)
     const score = hits.length * 3 + metadataHits.length * 2 + Math.min(frequency, 8) + (lower.includes(question.trim().toLowerCase()) ? 5 : 0)
     return { item, score, matchedTerms: hits, metadataOnly: !lineHits.length, excerpts: lineHits.slice(0, 3) }
   }).filter(Boolean).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name)).slice(0, 5)

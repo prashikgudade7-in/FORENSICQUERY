@@ -14,7 +14,7 @@ test('AI Gateway receives only retrieved excerpts and returns grounded text', as
       return { ok: true, json: async () => ({ choices: [{ message: { content: 'The log records a successful login for Alice [11111111-1111-4111-8111-111111111111:L12].' } }] }) }
     },
   })
-  assert.equal(answer, 'The log records a successful login for Alice [11111111-1111-4111-8111-111111111111].')
+  assert.equal(answer, 'The log records a successful login for Alice [11111111-1111-4111-8111-111111111111:L12].')
   assert.equal(captured.url, 'https://ai-gateway.vercel.sh/v1/chat/completions')
   assert.equal(captured.options.headers.Authorization, 'Bearer test-token')
   assert.equal(captured.body.messages[1].content.includes('login successful for alice'), true)

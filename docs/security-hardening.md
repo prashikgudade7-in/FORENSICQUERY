@@ -1,35 +1,49 @@
-# FORENSICQUERY security controls
+# FORENSICQUERY security controls and deployment status
 
-## Implemented in the application code
-- Supabase Auth is proxied through same-origin Vercel functions. Access and refresh tokens are stored only in Secure (production), HttpOnly, SameSite=Lax cookies; browser JavaScript never reads or stores bearer tokens.
-- All mutating API requests require the exact configured app origin and a synchronised CSRF cookie/header token. No permissive CORS response headers are emitted.
-- Authentication attempts, MFA actions and authenticated API traffic use a database-backed atomic rate limiter. Requests fail closed if the limiter is unavailable.
-- Supabase Auth validates access tokens before database access. Database calls use the user's token; no service-role key or custom JWT signing secret is used.
-- Authenticator-app TOTP enrollment, challenge and verification are proxied server-side. API, database RLS and storage policies require an AAL2 session.
-- Supabase Auth handles password credential hashing and lifecycle. This application does not store password hashes or raw passwords.
-- RLS is enabled and owner-scoped policies restrict investigations, evidence and audit events. Evidence updates also verify ownership of the linked investigation.
-- Evidence metadata validation enforces a filename without path components, SHA-256 format, size limit, MIME/extension allowlist and evidence type allowlist.
-- The evidence bucket is private, has a 50 MiB cap and accepts only configured MIME types. Storage policies require the object to map to an existing evidence record owned by the caller and require AAL2.
-- API errors are generic; sensitive tokens, passwords and request bodies are not logged.
-- Content Security Policy, anti-framing, MIME sniffing, referrer and permissions headers are configured. Vite source maps are disabled.
-- SQL filters use validated UUIDs and fixed table names; request values are not interpolated as arbitrary SQL.
-- The unused vulnerable React Router dependency was removed after CI's npm audit identified high-severity advisories. CI now runs npm audit and Dependabot checks.
+## Implemented in application code
+
+- Supabase Auth is proxied through same-origin Vercel functions. Access and refresh tokens use HttpOnly, SameSite=Lax cookies; production cookies are Secure and use the `__Host-` prefix.
+- Mutating API requests require the configured exact origin and a synchronised CSRF cookie/header token. No permissive CORS response headers are emitted.
+- Authenticated API routes validate the access token with Supabase Auth and require AAL2. Database operations use the caller's access token; no service-role key or custom JWT signing secret is used.
+- TOTP enrollment, challenge and verification are proxied server-side.
+- Supabase Auth owns password hashing and credential lifecycle; the application does not store raw passwords or password hashes.
+- Investigations, evidence records, evidence events and investigation events use owner-scoped RLS policies. Investigation deletion is blocked while any evidence record remains linked, including archived evidence.
+- Evidence storage is private. Uploads use short-lived signed URLs; the server re-reads uploaded bytes, enforces a 6 MiB cap, checks allowlisted signatures/text encodings, and calculates SHA-256 before marking a file verified.
+- Verified files can be downloaded through short-lived signed URLs. Verified objects are immutable in the application workflow; replacing a file requires a new evidence record.
+- TXT, LOG, CSV and JSON content can be extracted (up to 50,000 characters per file) and indexed with PostgreSQL full-text search.
+- Search and Q&A use owner-scoped database retrieval and return source identifiers, excerpts and hashes. The current Q&A mode is retrieval-based, not generative AI.
+- Timeline extraction and opposite-status contradiction candidates are deterministic heuristics. They include evidence IDs and line references and are labelled for manual review.
+- Evidence and investigation audit events are append-only for normal authenticated users. They are not tamper-proof against database/project administrators.
+- Request bodies are size-limited; API errors are generalised; responses use no-store and basic browser security headers; frontend source maps are disabled.
+- SQL identifiers and query shapes are fixed in code; user-supplied identifiers are validated and search terms are passed as RPC parameters.
 
 ## Configuration required before deployment
+
 Set server-side Vercel environment variables:
 - `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY` (never a service-role key)
-- `APP_ORIGIN` (exact HTTPS origin of the deployed app)
+- `SUPABASE_PUBLISHABLE_KEY`
+- `APP_ORIGIN` — exact HTTPS origin of the deployed application
 
-Apply migrations in timestamp order, including `20261226000300_security_controls.sql`. The rate limiter intentionally blocks sign-in if its database function is missing or unavailable. MFA is mandatory after applying this migration; enable TOTP verification in Supabase Auth settings before inviting users.
+Do not configure a service-role key in browser code or the application runtime.
 
-## Controls that are not yet production-complete
-- File bytes are not currently uploaded by the UI/API. Current validation protects metadata and the private bucket's policy/configuration; actual upload processing still needs server-verified file signatures, malware scanning/quarantine, and safe download handling.
-- No webhook receiver exists; signature verification is therefore not applicable until a webhook is introduced.
-- No user-controlled URL fetcher exists; SSRF surface is currently absent. Any future URL import must use strict destination allowlists, DNS/IP checks and redirect blocking.
-- SQL migration application, live RLS/BOLA tests with two separate accounts, file-storage tests, backup/restore drills and production penetration testing must be completed against the real Supabase project.
+Inspect the actual Supabase migration history before applying migrations. Apply only unapplied migrations in timestamp order and back up the dedicated project first. The later document-search and investigation-audit migrations add columns, functions and tables required by the current APIs. Do not assume that a migration has been applied because its file exists in the repository.
+
+Enable TOTP verification and configure Supabase Auth email confirmation, redirect URLs and password policy. Confirm the cookie domain and exact `APP_ORIGIN` on the production domain.
+
+## Remaining production blockers
+
+- The SQL migrations and current APIs have not been validated end-to-end against the live FORENSICQUERY Supabase project.
+- No two-account BOLA/RLS integration test has been run against a real project.
+- No malware scanning or quarantine is implemented. Signature validation is not malware detection or complete parser validation.
+- PDF extraction, OCR, ZIP inspection, audio/video transcription and semantic embeddings are not implemented.
+- Search/Q&A uses lexical full-text retrieval; it does not generate AI conclusions.
+- Timeline and contradiction heuristics can produce false positives and false negatives. They must not be treated as findings without human verification.
+- Rate limiting currently uses a database RPC exposed through the publishable Supabase API key. Review direct RPC abuse and storage growth before public launch; consider moving anonymous rate limiting behind a trusted edge/worker service.
+- Signed upload/download URL behavior, Storage cleanup, backups/restores, account recovery and production penetration testing require live validation.
+- CI status for the latest branch commits has not been confirmed. A Vercel preview was previously rate-limited by the team's daily deployment quota; no production deployment has been made.
 
 ## Operational requirements
-- Rotate any credentials that were ever committed or shared. Do not add JWT signing secrets or service-role keys to source control, browser variables, logs or screenshots.
-- Replace any demo/default credentials before enabling public access.
-- Enable Supabase Auth email verification, configure password policy and provider-side authentication protections, and restrict database/network access in the provider dashboard.
+
+- Rotate any credentials that were ever committed or shared.
+- Keep all AI/provider keys server-side if an AI provider is introduced. Do not send evidence content to an external model without an explicit privacy and data-processing decision.
+- Enable provider-side authentication protections, monitor audit and storage behavior, and define retention and incident-response policies before public use.

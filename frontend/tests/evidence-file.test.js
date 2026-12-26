@@ -51,3 +51,16 @@ test('reads evidence streams without exceeding the configured byte cap', async (
   )
   await assert.rejects(readEvidenceResponse(new Response(new Uint8Array([]))), /empty/)
 })
+
+test('accepts valid UTF-8 replacement characters while rejecting malformed byte sequences', () => {
+  assert.doesNotThrow(() => inspectEvidenceBytes({
+    bytes: Buffer.from('The original text contains the character �.'),
+    fileName: 'notes.txt',
+    mimeType: 'text/plain',
+  }))
+  assert.throws(() => inspectEvidenceBytes({
+    bytes: Buffer.from([0xc3, 0x28]),
+    fileName: 'invalid.txt',
+    mimeType: 'text/plain',
+  }), /content does not match/)
+})

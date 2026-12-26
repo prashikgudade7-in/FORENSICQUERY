@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  cookies, assertSameOrigin, verifyCsrf, checkBodySize, rateLimit,
+  cookies, assertSameOrigin, verifyCsrf, checkBodySize, rateLimit, setSessionCookies, clearSessionCookies,
 } from '../api/_lib/security.js'
 
 function response() {
@@ -95,4 +95,26 @@ test('upload rate limit is stricter than general API traffic', async () => {
     delete process.env.SUPABASE_URL
     delete process.env.SUPABASE_PUBLISHABLE_KEY
   }
+})
+
+test('session cookie rotation preserves a CSRF cookie already set on the response', () => {
+  const res = response()
+  res.setHeader('Set-Cookie', 'fq_csrf=' + 'c'.repeat(64) + '; Path=/; SameSite=Lax')
+  setSessionCookies(res, { headers: {} }, { access_token: 'access', refresh_token: 'refresh', expires_in: 3600 })
+  const cookies = res.getHeader('Set-Cookie')
+  assert.equal(cookies.length, 3)
+  assert.match(cookies[0], /^fq_csrf=/)
+  assert.match(cookies[1], /^fq_access=/)
+  assert.match(cookies[2], /^fq_refresh=/)
+})
+
+test('clearing session cookies preserves other response cookies', () => {
+  const res = response()
+  res.setHeader('Set-Cookie', 'fq_csrf=' + 'd'.repeat(64) + '; Path=/; SameSite=Lax')
+  clearSessionCookies(res, { headers: {} })
+  const cookies = res.getHeader('Set-Cookie')
+  assert.equal(cookies.length, 3)
+  assert.match(cookies[0], /^fq_csrf=/)
+  assert.match(cookies[1], /^fq_access=/)
+  assert.match(cookies[2], /^fq_refresh=/)
 })

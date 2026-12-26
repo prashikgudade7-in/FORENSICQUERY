@@ -103,7 +103,7 @@ The latest inspected Vercel deployment failed with:
 
 Vercel reported the Hobby limit of 12 Serverless Functions per deployment. The previous repository exposed 18 API route files.
 
-The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest verified GitHub Actions run for feature commit `e362c8f19506c1a6aeb2de4e22e0a59db1beba18` passed **121 tests, 0 failures**, dependency audit, API syntax checks and the production frontend build. CodeQL also passed for this feature tree.
+The feature branch now consolidates those endpoints behind one catch-all Vercel function at `frontend/api/[...path].js`. Route handlers and their helper modules are stored outside the Vercel `api` function directory. The latest verified GitHub Actions run for feature commit `6b2de5a3e263fd2d0566e871bf83101ee5266983` passed **122 tests, 0 failures**, dependency audit, API syntax checks and the production frontend build. CodeQL also passed for this feature tree.
 
 ### Preview deployment status
 

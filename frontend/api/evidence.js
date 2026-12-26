@@ -44,7 +44,7 @@ export default async function handler(req, res) {
     }
     if (req.method === 'GET') {
       const rows = await databaseRequest(auth, 'evidence_records', {
-        query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',
+        query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,storage_path,extracted_text,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',
       })
       return reply(res, 200, { evidence: rows })
     }
@@ -65,8 +65,6 @@ export default async function handler(req, res) {
     if (req.method === 'PATCH') {
       if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) return reply(res, 400, { error: 'Evidence name is required and must be 160 characters or fewer.' })
       if (input.sha256 && !hashPattern.test(input.sha256)) return reply(res, 400, { error: 'SHA-256 must be a 64-character hexadecimal digest.' })
-    if (!validCaseId(input.investigation_id)) return reply(res, 400, { error: 'A valid investigation id is required.' })
-    const fileError = validateFile(input); if (fileError) return reply(res, 400, { error: fileError })
       if (!validCaseId(input.investigation_id)) return reply(res, 400, { error: 'A valid investigation id is required.' })
       const fileError = validateFile(input); if (fileError) return reply(res, 400, { error: fileError })
       const rows = await databaseRequest(auth, 'evidence_records', {

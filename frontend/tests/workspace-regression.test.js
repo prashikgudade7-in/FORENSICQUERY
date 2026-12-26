@@ -43,3 +43,27 @@ test('workspace loads audit events from the backend', async () => {
   assert.match(data, /request\('\/api\/audit'\)/)
   assert.match(data, /audit\.events/)
 })
+
+test('document search SQL enforces owner scope and excludes archived evidence', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261226000500_document_search.sql', import.meta.url), 'utf8')
+  assert.match(sql, /using gin \(search_vector\)/i)
+  assert.match(sql, /e\.owner_id = auth\.uid\(\)/i)
+  assert.match(sql, /e\.archived_at is null/i)
+  assert.match(sql, /security invoker/i)
+})
+
+test('document processing accepts only verified owned evidence and bounded text formats', async () => {
+  const api = await readFile(new URL('../api/evidence/process.js', import.meta.url), 'utf8')
+  assert.match(api, /evidence\.owner_id !== auth\.user\.id/)
+  assert.match(api, /evidence\.upload_status !== 'verified'/)
+  assert.match(api, /new Set\(\['\.txt', '\.log', '\.csv', '\.json'\]\)/)
+  assert.match(api, /readEvidenceResponse\(response, MAX_EVIDENCE_BYTES\)/)
+  assert.match(api, /new TextDecoder\('utf-8', \{ fatal: true \}\)/)
+})
+
+test('Q&A returns evidence source metadata rather than unsupported conclusions', async () => {
+  const api = await readFile(new URL('../api/ask.js', import.meta.url), 'utf8')
+  assert.match(api, /rpc\/search_evidence/)
+  assert.match(api, /sources/)
+  assert.match(api, /not, by themselves, proof of a conclusion/)
+})

@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Fingerprint, ShieldCheck, ArrowRight, LockKeyhole, FileSearch, ScanSearch } from 'lucide-react'
 import App from './App.jsx'
 import { authConfigured, restoreSession, signIn, signOut, signUp } from './lib/auth.js'
+
+function Brand({ compact = false }) {
+  return <div className={compact ? 'auth-brand auth-brand-compact' : 'auth-brand'}>
+    <div className="auth-brand-mark"><Fingerprint size={25} strokeWidth={1.8}/></div>
+    <div className="auth-brand-copy"><strong>FORENSIC<span>QUERY</span></strong><small>INVESTIGATION INTELLIGENCE</small></div>
+  </div>
+}
 
 export default function AuthGate() {
   const [session,setSession]=useState(null)
@@ -30,20 +38,42 @@ export default function AuthGate() {
     finally{setBusy(false)}
   }
   async function handleSignOut(){await signOut();setSession(null)}
-  if(checking)return <div className="auth-loading"><div className="auth-brand-mark">FQ</div><span>SECURE WORKSPACE</span><p>Restoring your session…</p></div>
+  if(checking)return <div className="auth-loading"><Brand compact/><span>SECURE WORKSPACE</span><p>Restoring your session…</p></div>
   if(session?.user)return <App user={session.user} onSignOut={handleSignOut}/>
-  return <main className="auth-screen"><section className="auth-card">
-    <div className="auth-brand"><div className="auth-brand-mark">FQ</div><div><strong>FORENSICQUERY</strong><span>INVESTIGATION INTELLIGENCE</span></div></div>
-    <div className="auth-kicker">SECURE WORKSPACE ACCESS</div><h1>{mode==='signin'?'Welcome back.':'Create your workspace.'}</h1>
-    <p className="auth-intro">Sign in to access your investigation workspace. Each account is isolated by database-level row security.</p>
-    {error&&<div className="auth-alert error" role="alert">{error}</div>}
-    {message&&<div className="auth-alert success" role="status">{message}</div>}
-    <form onSubmit={submit}>
-      <label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
-      <label>Password<input type="password" autoComplete={mode==='signin'?'current-password':'new-password'} minLength="12" maxLength="128" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 12 characters"/></label>
-      <button className="auth-submit" disabled={busy||!authConfigured}>{busy?'Please wait…':mode==='signin'?'Sign in securely':'Create account'}</button>
-    </form>
-    <div className="auth-switch">{mode==='signin'?'New to FORENSICQUERY?':'Already have an account?'} <button onClick={()=>{setMode(mode==='signin'?'signup':'signin');setError('');setMessage('')}}>{mode==='signin'?'Create account':'Sign in'}</button></div>
-    <div className="auth-footnote">Session credentials are held in Secure, HttpOnly, SameSite cookies and are never exposed to browser JavaScript. Use synthetic case material for demonstrations.</div>
-  </section></main>
+  return <main className="auth-screen">
+    <section className="auth-layout">
+      <aside className="auth-story">
+        <div className="auth-story-top"><Brand/><span className="auth-classification"><i/> PRIVATE WORKSPACE</span></div>
+        <div className="auth-story-main">
+          <div className="auth-kicker"><span/> EVIDENCE. CONTEXT. CLARITY.</div>
+          <h1>Every detail<br/>has a <em>place.</em></h1>
+          <p className="auth-story-copy">A structured workspace for organising case materials, tracing evidence and reviewing what the records actually say.</p>
+          <div className="auth-feature-list">
+            <div><span className="auth-feature-icon"><FileSearch size={17}/></span><div><strong>Evidence, organised</strong><small>Keep case records and source files together.</small></div></div>
+            <div><span className="auth-feature-icon"><ScanSearch size={17}/></span><div><strong>Source-led review</strong><small>Trace observations back to their original records.</small></div></div>
+            <div><span className="auth-feature-icon"><ShieldCheck size={17}/></span><div><strong>Private by design</strong><small>Account-scoped access with database policies.</small></div></div>
+          </div>
+        </div>
+        <div className="auth-story-footer"><span>FORENSICQUERY / SECURE ACCESS</span><span>BUILT FOR CAREFUL REVIEW</span></div>
+      </aside>
+      <section className="auth-panel">
+        <div className="auth-panel-inner">
+          <div className="auth-mobile-brand"><Brand/></div>
+          <div className="auth-form-heading"><div className="auth-kicker">{mode==='signin'?'RETURNING INVESTIGATOR':'GET STARTED'}</div><h2>{mode==='signin'?'Welcome back.':'Create your account.'}</h2><p>{mode==='signin'?'Sign in to continue to your investigation workspace.':'Set up a secure account for your investigation workspace.'}</p></div>
+          {!authConfigured&&<div className="auth-config-warning"><strong>Authentication is not configured</strong><span>Set the required server-side Supabase environment variables before signing in.</span></div>}
+          {error&&<div className="auth-alert error" role="alert">{error}</div>}
+          {message&&<div className="auth-alert success" role="status">{message}</div>}
+          <form onSubmit={submit}>
+            <label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/></label>
+            <label>Password<input type="password" autoComplete={mode==='signin'?'current-password':'new-password'} minLength="12" maxLength="128" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/></label>
+            <button className="auth-submit" disabled={busy||!authConfigured}>{busy?'Please wait…':mode==='signin'?'Sign in to workspace':'Create account'}<ArrowRight size={16}/></button>
+          </form>
+          <div className="auth-switch">{mode==='signin'?'New to FORENSICQUERY?':'Already have an account?'} <button type="button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setError('');setMessage('')}}>{mode==='signin'?'Create an account':'Sign in'}</button></div>
+          <div className="auth-security-note"><LockKeyhole size={15}/><span>Protected session · Secure, HttpOnly cookies · Account-isolated records</span></div>
+          <p className="auth-footnote">Use synthetic case material for demonstrations. Review all evidence in its original context; this workspace does not establish facts or conclusions.</p>
+        </div>
+        <div className="auth-panel-bottom">© FORENSICQUERY <span>·</span> INVESTIGATION INTELLIGENCE</div>
+      </section>
+    </section>
+  </main>
 }

@@ -34,6 +34,8 @@ test('evidence upload integrity labels stay within the core database constraint'
   const finalize = await readFile(new URL('../server/routes/evidence/finalize.js', import.meta.url), 'utf8')
   assert.match(core, /integrity_label in \('Unverified','Pending review','Verified'\)/)
   assert.match(uploadIntent, /integrity_label: 'Pending review'/)
+  assert.match(uploadIntent, /integrity_label: 'Unverified'/)
+  assert.doesNotMatch(uploadIntent, /integrity_label: 'Upload authorization failed'/)
   assert.match(finalize, /integrity_label: 'Verified'/)
   assert.match(finalize, /integrity_label: 'Unverified'/)
 })

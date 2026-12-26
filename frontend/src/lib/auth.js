@@ -1,5 +1,5 @@
 const SESSION_KEY = 'forensicquery-auth-v1'
-const API_URL = import.meta.env.VITE_SUPABASE_URL?.replace(/\\/$/, '')
+const API_URL = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
 const API_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const authConfigured = Boolean(API_URL && API_KEY)

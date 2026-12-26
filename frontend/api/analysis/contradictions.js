@@ -1,5 +1,5 @@
 import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
-import { findPotentialContradictions } from '../../_lib/analysis.js'
+import { findPotentialContradictions } from '../_lib/analysis.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])

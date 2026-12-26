@@ -6,7 +6,7 @@ process.env.APP_ORIGIN = 'http://localhost:5173'
 process.env.SUPABASE_URL = 'https://project.example.test'
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
 
-const { default: handler } = await import('../api/reports/audit.js')
+const { default: handler } = await import('../server/routes/reports/audit.js')
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const csrf = 'e'.repeat(64)
 const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`

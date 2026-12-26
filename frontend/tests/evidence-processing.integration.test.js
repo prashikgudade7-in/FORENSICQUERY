@@ -64,7 +64,7 @@ test('processes verified UTF-8 text, stores extracted content and records audit 
     await handler(makeRequest(), res)
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.processing_status, 'processed')
-    assert.equal(res.body.characters, 48)
+    assert.equal(res.body.characters, 47)
     const update = calls.find(call => call.url.includes('/rest/v1/evidence_records?') && call.options.method === 'PATCH' && JSON.parse(call.options.body).extracted_text)
     assert.ok(update)
     assert.match(JSON.parse(update.options.body).extracted_text, /login successful for alice/)

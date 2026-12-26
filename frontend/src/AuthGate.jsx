@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Fingerprint, ShieldCheck, ArrowRight, LockKeyhole, FileSearch, ScanSearch } from 'lucide-react'
 import App from './App.jsx'
-import { authConfigured, restoreSession, signIn, signOut, signUp } from './lib/auth.js'
+import { authConfigured, restoreSession, signIn, signOut, signUp, completeMfaLogin } from './lib/auth.js'
 
 function Brand({ compact = false }) {
   return <div className={compact ? 'auth-brand auth-brand-compact' : 'auth-brand'}>
@@ -19,6 +19,8 @@ export default function AuthGate() {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
+  const [mfaLogin,setMfaLogin]=useState(null)
+  const [mfaCode,setMfaCode]=useState('')
 
   useEffect(()=>{
     let active=true
@@ -33,10 +35,11 @@ export default function AuthGate() {
         const result=await signUp(email,password)
         if(result.session)setSession(result.session)
         else setMessage('Account created. Check your email to confirm the address, then sign in.')
-      }else setSession(await signIn(email,password))
+      }else { const result=await signIn(email,password); if(result.needsMfa){setMfaLogin(result);setMessage('Enter the current code from your authenticator app to finish signing in.')}else setSession(result) }
     }catch(err){setError(err.message||'Could not authenticate.')}
     finally{setBusy(false)}
   }
+  async function verifyMfa(event){event.preventDefault();setError('');setBusy(true);try{setSession(await completeMfaLogin(mfaLogin.factorId,mfaLogin.challengeId,mfaCode));setMfaLogin(null);setMfaCode('')}catch(err){setError(err.message||'MFA verification failed.')}finally{setBusy(false)}}
   async function handleSignOut(){await signOut();setSession(null)}
   if(checking)return <div className="auth-loading"><Brand compact/><span>SECURE WORKSPACE</span><p>Restoring your session…</p></div>
   if(session?.user)return <App user={session.user} onSignOut={handleSignOut}/>
@@ -63,11 +66,11 @@ export default function AuthGate() {
           {!authConfigured&&<div className="auth-config-warning"><strong>Authentication is not configured</strong><span>Set the required server-side Supabase environment variables before signing in.</span></div>}
           {error&&<div className="auth-alert error" role="alert">{error}</div>}
           {message&&<div className="auth-alert success" role="status">{message}</div>}
-          <form onSubmit={submit}>
+          {mfaLogin ? <form onSubmit={verifyMfa}><label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" maxLength="12" required value={mfaCode} onChange={e=>setMfaCode(e.target.value)} placeholder="Enter current code"/></label><button className="auth-submit" disabled={busy||!mfaCode.trim()}>{busy?'Verifying…':'Verify and continue'}<ArrowRight size={16}/></button><button className="auth-switch" type="button" onClick={async()=>{await signOut();setMfaLogin(null);setMfaCode('');setMessage('')}}>Cancel sign-in</button></form> : <form onSubmit={submit}>
             <label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/></label>
             <label>Password<input type="password" autoComplete={mode==='signin'?'current-password':'new-password'} minLength="12" maxLength="128" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/></label>
             <button className="auth-submit" disabled={busy||!authConfigured}>{busy?'Please wait…':mode==='signin'?'Sign in to workspace':'Create account'}<ArrowRight size={16}/></button>
-          </form>
+          </form>}
           <div className="auth-switch">{mode==='signin'?'New to FORENSICQUERY?':'Already have an account?'} <button type="button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setError('');setMessage('')}}>{mode==='signin'?'Create an account':'Sign in'}</button></div>
           <div className="auth-security-note"><LockKeyhole size={15}/><span>Protected session · Secure, HttpOnly cookies · Account-isolated records</span></div>
           <p className="auth-footnote">Use synthetic case material for demonstrations. Review all evidence in its original context; this workspace does not establish facts or conclusions.</p>

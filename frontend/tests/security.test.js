@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  cookies, assertSameOrigin, verifyCsrf, checkBodySize, rateLimit,
+} from '../api/_lib/security.js'
+
+function response() {
+  const headers = new Map()
+  return {
+    setHeader(name, value) { headers.set(name.toLowerCase(), value) },
+    getHeader(name) { return headers.get(name.toLowerCase()) },
+    headers,
+  }
+}
+
+test('cookie parser decodes values and tolerates malformed encoding', () => {
+  const parsed = cookies({ headers: { cookie: 'a=hello%20world; b=%E0%A4%A; empty=; noequals' } })
+  assert.equal(parsed.a, 'hello world')
+  assert.equal(parsed.b, '')
+  assert.equal(parsed.empty, '')
+})
+
+test('same-origin guard rejects missing and hostile origins', () => {
+  process.env.APP_ORIGIN = 'https://app.example.test'
+  assert.throws(() => assertSameOrigin({ headers: { origin: 'https://evil.example' } }), { status: 403 })
+  assert.throws(() => assertSameOrigin({ headers: {} }), { status: 403 })
+  assert.doesNotThrow(() => assertSameOrigin({ headers: { origin: 'https://app.example.test' } }))
+  delete process.env.APP_ORIGIN
+})
+
+test('CSRF requires matching cookie and header from the configured origin', () => {
+  process.env.APP_ORIGIN = 'https://app.example.test'
+  const req = { headers: { origin: 'https://app.example.test', cookie: 'fq_csrf=' + 'a'.repeat(64), 'x-csrf-token': 'a'.repeat(64) } }
+  assert.doesNotThrow(() => verifyCsrf(req))
+  assert.throws(() => verifyCsrf({ headers: { ...req.headers, 'x-csrf-token': 'b'.repeat(64) } }), { status: 403 })
+  delete process.env.APP_ORIGIN
+})
+
+test('request body limit rejects oversized declared and serialized bodies', () => {
+  assert.throws(() => checkBodySize({ headers: { 'content-length': '70000' }, body: {} }), { status: 413 })
+  assert.throws(() => checkBodySize({ headers: {}, body: { value: 'x'.repeat(66000) } }), { status: 413 })
+  assert.doesNotThrow(() => checkBodySize({ headers: { 'content-length': '2' }, body: { ok: true } }))
+})
+
+test('rate limiter fails closed when Supabase configuration is missing', async () => {
+  const oldUrl = process.env.SUPABASE_URL
+  const oldKey = process.env.SUPABASE_PUBLISHABLE_KEY
+  delete process.env.SUPABASE_URL
+  delete process.env.SUPABASE_PUBLISHABLE_KEY
+  assert.equal(await rateLimit({ headers: {} }, 'signin'), false)
+  if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl
+  if (oldKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY; else process.env.SUPABASE_PUBLISHABLE_KEY = oldKey
+})
+
+test('rate limiter calls the database RPC using the publishable API key', async () => {
+  const oldFetch = globalThis.fetch
+  process.env.SUPABASE_URL = 'https://project.example.test'
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
+  let request
+  globalThis.fetch = async (url, options) => {
+    request = { url, options }
+    return { ok: true, json: async () => true }
+  }
+  try {
+    const allowed = await rateLimit({ headers: { 'x-vercel-forwarded-for': '203.0.113.10' } }, 'signin', 'user@example.test')
+    assert.equal(allowed, true)
+    assert.equal(request.url, 'https://project.example.test/rest/v1/rpc/consume_auth_rate_limit')
+    assert.equal(request.options.headers.apikey, 'sb_publishable_test')
+    assert.equal('Authorization' in request.options.headers, false)
+    const body = JSON.parse(request.options.body)
+    assert.match(body.p_rate_key, /^[a-f0-9]{64}$/)
+    assert.equal(body.p_limit, 8)
+  } finally {
+    globalThis.fetch = oldFetch
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_PUBLISHABLE_KEY
+  }
+})

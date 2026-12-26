@@ -8,6 +8,8 @@ export default async function handler(req, res) {
   if (limited) return limited
   const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
   const counts = ['investigation_count','evidence_count','timeline_count','contradiction_count']
+  const reportType = input.report_type || 'print'
+  if (!['print','json'].includes(reportType)) return reply(res, 400, { error: 'Report type is invalid.' })
   if (counts.some(key => !Number.isSafeInteger(input[key]) || input[key] < 0 || input[key] > 1000)) {
     return reply(res, 400, { error: 'Report counts are invalid.' })
   }
@@ -24,6 +26,7 @@ export default async function handler(req, res) {
           evidence_count: input.evidence_count,
           timeline_count: input.timeline_count,
           contradiction_count: input.contradiction_count,
+          report_type: reportType,
         },
       },
     })

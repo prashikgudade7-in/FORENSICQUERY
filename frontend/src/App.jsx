@@ -185,7 +185,8 @@ function App({ user, onSignOut }) {
       const result = await verifyEvidenceIntegrity(item.id)
       const auditEvents = await loadAuditEvents().catch(() => [])
       setStore(s => ({ ...s, auditEvents }))
-      setStore(s => ({ ...s, evidence: s.evidence.map(e => e.id === item.id ? { ...e, integrity: result.verified ? 'Verified' : 'Mismatch' } : e) }))\n      setNotice(result.verified ? 'Integrity check passed: stored bytes match the recorded SHA-256.' : 'INTEGRITY MISMATCH: stored bytes differ from the recorded SHA-256.')
+      setStore(s => ({ ...s, evidence: s.evidence.map(e => e.id === item.id ? { ...e, integrity: result.verified ? 'Verified' : 'Mismatch' } : e) }))
+      setNotice(result.verified ? 'Integrity check passed: stored bytes match the recorded SHA-256.' : 'INTEGRITY MISMATCH: stored bytes differ from the recorded SHA-256.')
     } catch (error) { setNotice('Integrity check failed: ' + error.message) }
   }
   const removeEvidence = async (item) => {

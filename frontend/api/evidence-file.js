@@ -95,7 +95,7 @@ export default async function handler(req, res) {
     const updated = await databaseRequest(auth, 'evidence_records', {
       method: 'PATCH',
       query: `id=eq.${encodeURIComponent(id)}&archived_at=is.null`,
-      body: { storage_path: path, sha256, file_name: fileName, file_size: buffer.length, mime_type: mime, updated_at: new Date().toISOString() },
+      body: { storage_path: path, sha256, file_name: fileName, file_size: buffer.length, mime_type: mime, extracted_text: ['.txt','.log','.csv','.json'].includes(ext) ? buffer.toString('utf8').slice(0, 200000) : null, updated_at: new Date().toISOString() },
     })
     if (!updated?.[0]) {
       await storageRequest(auth, `object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' }).catch(() => {})

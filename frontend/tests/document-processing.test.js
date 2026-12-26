@@ -6,10 +6,10 @@ import { verifySha256 } from '../server/routes/_lib/integrity.js'
 import { createHash } from 'node:crypto'
 
 test('extracts bounded plain-text and best-effort PDF text', () => {
-  const text = extractEvidenceText(Buffer.from('alpha\\nbeta', 'utf8'), '.txt')
+  const text = extractEvidenceText(Buffer.from('alpha\nbeta', 'utf8'), '.txt')
   assert.equal(text.status, 'extracted')
   assert.match(text.text, /alpha/)
-  const pdf = Buffer.from('%PDF-1.4\\n1 0 obj << /Length 40 >> stream\\nBT (Hello from PDF) Tj ET\\nendstream\\n%%EOF', 'latin1')
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Length 40 >> stream\nBT (Hello from PDF) Tj ET\nendstream\n%%EOF', 'latin1')
   const parsed = extractEvidenceText(pdf, '.pdf')
   assert.match(parsed.text, /Hello from PDF/)
 })

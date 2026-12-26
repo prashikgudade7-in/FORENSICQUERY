@@ -32,7 +32,9 @@ Do not commit actual credentials, tokens, database passwords, or user data.
 
 ## 3. Database migration sequence
 
-Apply migrations to the dedicated project in timestamp order using Supabase CLI or the Supabase SQL migration workflow:
+The canonical Supabase CLI migration directory is repository-root `supabase/migrations/` (not `frontend/supabase/migrations/`). The latter legacy copies were removed so the CLI has one source of truth.
+
+The repository currently contains these migrations in timestamp order:
 
 1. `20261220100000_forensicquery_core.sql`
 2. `20261226000100_production_foundation.sql`
@@ -43,15 +45,21 @@ Apply migrations to the dedicated project in timestamp order using Supabase CLI 
 7. `20261226000700_audit_event_types.sql`
 8. `20261226000800_report_audit.sql`
 9. `20261226000900_user_scoped_rate_limits.sql`
+10. `20261226131623_persist_evidence_text_extracts.sql`
+11. `20261226165000_atomic_evidence_registration.sql`
+12. `20261226170000_ocr_chain_of_custody.sql`
 
-**Migration-history warning:** migration `20261226000300_security_controls.sql` was edited during pre-release development. If that migration was applied to any database before the latest commit, do not edit migration history or blindly re-run it. Inspect the database migration history and actual policies first; create a new forward-only corrective migration for any already-applied database. The recommended release target is a fresh, dedicated project.
+**Live migration-history blocker:** the connected Supabase project reports an applied migration `20261226122249 forensicquery_production_foundation`, but the exact matching migration file is not present in the repository. The repository's older baseline migrations also predate that remote version. Do not run `supabase db push` blindly. First reconcile the remote-only migration version with the repository, inspect the actual baseline SQL and use the CLI's migration repair workflow only after the intended baseline has been verified. The current project already has real tables and evidence data; never reset it to make migration history appear clean.
+
+The live project was inspected read-only on 2026-12-26. The missing schema dependencies and storage-policy gaps are listed in `docs/LIVE_STAGING_AUDIT.md`. Apply the missing security, lifecycle, search, audit, rate-limit and OCR migrations to staging only after migration-history reconciliation, backup and review.
 
 Before applying migrations to a non-empty database:
 - Take a recoverable backup and verify restore access.
-- Inspect Supabase migration history.
+- Inspect Supabase migration history and reconcile the remote-only baseline migration.
 - Confirm there are no unrelated tables, policies, buckets, or data to overwrite.
 - Review each SQL migration in the PR diff.
 - Run the migrations in a staging project first.
+- Run Supabase security/performance advisors and verify RLS, grants, Storage policies, functions and indexes after applying.
 
 ## 4. Supabase Auth and Storage configuration
 

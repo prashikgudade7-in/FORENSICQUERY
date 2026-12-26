@@ -103,7 +103,8 @@ export async function collectReleaseStatus(root = repoRoot) {
 
   const migrationFiles = await walk(migrationDirectory)
   if (!migrationFiles.some(file => path.basename(file).startsWith('20261226122249_'))) {
-    warnings.push('Remote baseline migration 20261226122249 is absent locally; reconcile migration history before applying release migrations.')
+    if (!await exists(path.join(root, 'supabase', 'config.jsonc')) && !await exists(path.join(root, 'supabase', 'config.toml'))) warnings.push('Supabase CLI project configuration is absent; initialize the project before fetching remote migration history.')
+  warnings.push('Remote baseline migration 20261226122249 is absent locally; use supabase migration fetch --remote to recover the applied file before applying release migrations.')
   }
   warnings.push('Local migrations 20261226000300 through 20261226000900 are timestamped before the remote 20261226122249 baseline but depend on its tables; re-sequence these pending migrations after the applied baseline before pushing.')
   warnings.push('Live database schema, Supabase Auth MFA settings, Vercel environment values, and production deployment require separate live verification.')

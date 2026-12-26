@@ -161,3 +161,25 @@ test('expensive evidence operations have bounded per-user action limits', async 
     delete process.env.SUPABASE_PUBLISHABLE_KEY
   }
 })
+
+test('Vercel preview requests are restricted to the exact deployment origin', () => {
+  const previous = {
+    app: process.env.APP_ORIGIN,
+    env: process.env.VERCEL_ENV,
+    url: process.env.VERCEL_URL,
+    node: process.env.NODE_ENV,
+  }
+  process.env.APP_ORIGIN = 'https://forensicquery.example'
+  process.env.VERCEL_ENV = 'preview'
+  process.env.VERCEL_URL = 'forensicquery-git-feature.vercel.app'
+  try {
+    assert.doesNotThrow(() => assertSameOrigin({ headers: { origin: 'https://forensicquery-git-feature.vercel.app' } }))
+    assert.throws(() => assertSameOrigin({ headers: { origin: 'https://forensicquery.example' } }), { status: 403 })
+    assert.throws(() => assertSameOrigin({ headers: { origin: 'https://attacker.example' } }), { status: 403 })
+  } finally {
+    if (previous.app === undefined) delete process.env.APP_ORIGIN; else process.env.APP_ORIGIN = previous.app
+    if (previous.env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = previous.env
+    if (previous.url === undefined) delete process.env.VERCEL_URL; else process.env.VERCEL_URL = previous.url
+    if (previous.node === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous.node
+  }
+})

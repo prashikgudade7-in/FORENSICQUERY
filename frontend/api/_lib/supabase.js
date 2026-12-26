@@ -3,7 +3,8 @@ export function reply(res, status, body) { res.setHeader('Cache-Control', 'no-st
 export function configReady() { return Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)) }
 function readCookie(req, name) {
   const part = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))
-  return part ? decodeURIComponent(part.slice(name.length + 1)) : ''
+  if (!part) return ''
+  try { return decodeURIComponent(part.slice(name.length + 1)) } catch { return '' }
 }
 function originAllowed(req) {
   const origin = req.headers.origin, host = req.headers.host
@@ -35,7 +36,7 @@ export async function databaseRequest(auth, table, { method='GET', query='', bod
   if(!response.ok) throw Object.assign(new Error(response.status>=500?'Database request failed.':(data?.message||'Database request rejected.')),{status:response.status>=500?503:response.status})
   return data
 }
-export function safeError(error) { const status=error?.status||500; return {error:status>=500?'The request could not be completed.':(error?.message||'Request rejected.')} }
+export function safeError(error) { const status=error?.status||500; return {error:status>=500?'The request could not be completed.':'Request rejected.'} }
 export function methodNotAllowed(res,allowed){res.setHeader('Allow',allowed.join(', '));return reply(res,405,{error:'Method not allowed.'})}
 
 export async function consumeRateLimit(auth, routeKey) {

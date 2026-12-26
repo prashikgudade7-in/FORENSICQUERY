@@ -212,3 +212,103 @@ DROP TRIGGER IF EXISTS evidence_file_metadata_immutable ON public.evidence_recor
 CREATE TRIGGER evidence_file_metadata_immutable
 BEFORE UPDATE ON public.evidence_records
 FOR EACH ROW EXECUTE FUNCTION public.prevent_evidence_file_metadata_replacement();
+
+
+-- Return a source-line locator for the first highlighted native/OCR match.
+-- The locator is derived from the original extracted text, not from the
+-- shortened ts_headline excerpt. Metadata-only matches intentionally have no line.
+DROP FUNCTION IF EXISTS public.search_evidence(text, integer);
+CREATE FUNCTION public.search_evidence(
+  p_query text,
+  p_limit integer DEFAULT 20
+)
+RETURNS TABLE (
+  evidence_id uuid,
+  evidence_name text,
+  file_name text,
+  evidence_type text,
+  sha256 text,
+  snippet text,
+  relevance real,
+  line_number integer,
+  extraction_method text
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  WITH query_data AS (
+    SELECT websearch_to_tsquery('english', left(trim(coalesce(p_query, '')), 300)) AS query
+  ),
+  matched AS (
+    SELECT
+      e.*,
+      q.query,
+      CASE
+        WHEN coalesce(e.extracted_text, '') <> ''
+          AND to_tsvector('english', e.extracted_text) @@ q.query
+          THEN e.extracted_text
+        WHEN coalesce(e.ocr_text, '') <> ''
+          AND to_tsvector('english', e.ocr_text) @@ q.query
+          THEN e.ocr_text
+        ELSE coalesce(e.description, e.source, e.name)
+      END AS source_text,
+      CASE
+        WHEN coalesce(e.extracted_text, '') <> ''
+          AND to_tsvector('english', e.extracted_text) @@ q.query THEN 'native'
+        WHEN coalesce(e.ocr_text, '') <> ''
+          AND to_tsvector('english', e.ocr_text) @@ q.query THEN 'ocr'
+        ELSE 'metadata'
+      END AS source_kind
+    FROM public.evidence_records e
+    CROSS JOIN query_data q
+    WHERE auth.uid() IS NOT NULL
+      AND length(trim(coalesce(p_query, ''))) BETWEEN 2 AND 300
+      AND e.owner_id = auth.uid()
+      AND e.archived_at IS NULL
+      AND e.search_vector @@ q.query
+  ),
+  snippets AS (
+    SELECT
+      m.*,
+      ts_headline(
+        'english',
+        left(coalesce(m.source_text, ''), 20000),
+        m.query,
+        'StartSel=[[, StopSel=]], MaxFragments=2, MinWords=8, MaxWords=35'
+      ) AS source_snippet,
+      ts_rank_cd(m.search_vector, m.query)::real AS source_relevance
+    FROM matched m
+  ),
+  located AS (
+    SELECT
+      s.*,
+      substring(s.source_snippet FROM '\[\[([^]]+)\]\]') AS first_highlight
+    FROM snippets s
+  )
+  SELECT
+    l.id,
+    l.name,
+    l.file_name,
+    l.evidence_type,
+    l.sha256,
+    l.source_snippet,
+    l.source_relevance,
+    CASE
+      WHEN l.source_kind IN ('native', 'ocr')
+        AND l.first_highlight IS NOT NULL
+        AND strpos(lower(l.source_text), lower(l.first_highlight)) > 0
+      THEN
+        1 + length(substring(l.source_text FROM 1 FOR strpos(lower(l.source_text), lower(l.first_highlight))))
+          - length(replace(substring(l.source_text FROM 1 FOR strpos(lower(l.source_text), lower(l.first_highlight))), E'\n', ''))
+      ELSE NULL
+    END AS line_number,
+    l.source_kind
+  FROM located l
+  ORDER BY l.source_relevance DESC, l.created_at DESC
+  LIMIT least(greatest(coalesce(p_limit, 20), 1), 50);
+$$;
+
+REVOKE ALL ON FUNCTION public.search_evidence(text, integer) FROM public;
+GRANT EXECUTE ON FUNCTION public.search_evidence(text, integer) TO authenticated;

@@ -1,5 +1,4 @@
-impor    if (!(await requireAal2(auth))) return reply(res, 403, { error: 'AAL2 multi-factor authentication is required for this operation.' })
-t { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { authenticate, consumeRateLimit, databaseRequest, methodNotAllowed, reply, safeError, requireAal2 } from './_lib/supabase.js'
 
 const BUCKET = 'forensic-evidence'
@@ -9,6 +8,7 @@ export default async function handler(req, res) {
   if (auth.error) return reply(res, auth.status, { error: auth.error })
   try {
     if (!(await consumeRateLimit(auth, 'evidence'))) { res.setHeader('Retry-After', '60'); return reply(res, 429, { error: 'Too many requests. Please wait one minute.' }) }
+    if (!(await requireAal2(auth))) return reply(res, 403, { error: 'AAL2 multi-factor authentication is required for this operation.' })
     const id = String(req.body?.id || '')
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return reply(res, 400, { error: 'A valid evidence id is required.' })
     const rows = await databaseRequest(auth, 'evidence_records', { query: `select=id,storage_path,sha256,file_name&id=eq.${encodeURIComponent(id)}&archived_at=is.null` })

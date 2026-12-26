@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     const id = req.body?.id
     if (!idPattern.test(id || '')) return reply(res, 400, { error: 'A valid evidence id is required.' })
     const rows = await databaseRequest(auth, 'evidence_records', {
-      query: \`select=id,owner_id,storage_path,file_name,file_size,mime_type,sha256,upload_status,ocr_status&id=eq.\${id}&archived_at=is.null&limit=1\`,
+      query: `select=id,owner_id,storage_path,file_name,file_size,mime_type,sha256,upload_status,ocr_status&id=eq.${id}&archived_at=is.null&limit=1`,
     })
     const record = rows?.[0]
     if (!record || record.owner_id !== auth.user.id) return reply(res, 404, { error: 'Evidence record was not found.' })
@@ -29,9 +29,9 @@ export default async function handler(req, res) {
     const key = process.env.OCR_SPACE_API_KEY
     if (!key) return reply(res, 503, { error: 'OCR is not configured. Add OCR_SPACE_API_KEY as a server-side environment variable.' })
 
-    const objectUrl = \`\${auth.url}/storage/v1/object/authenticated/\${BUCKET}/\${record.storage_path.split('/').map(encodeURIComponent).join('/')}\`
+    const objectUrl = `${auth.url}/storage/v1/object/authenticated/${BUCKET}/${record.storage_path.split('/').map(encodeURIComponent).join('/')}`
     const stored = await fetch(objectUrl, {
-      headers: { apikey: auth.key, Authorization: \`Bearer \${auth.token}\` },
+      headers: { apikey: auth.key, Authorization: `Bearer ${auth.token}` },
       signal: AbortSignal.timeout(8000),
     })
     if (!stored.ok) return reply(res, 404, { error: 'The private evidence file could not be retrieved.' })
@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     const status = text ? 'ocr_completed' : 'ocr_no_text'
     const updated = await databaseRequest(auth, 'evidence_records', {
       method: 'PATCH',
-      query: \`id=eq.\${id}&upload_status=eq.verified&archived_at=is.null\`,
+      query: `id=eq.${id}&upload_status=eq.verified&archived_at=is.null`,
       body: { ocr_text: text, ocr_status: status, extraction_method: 'ocr-space-engine-2', extraction_completed_at: new Date().toISOString(), updated_at: new Date().toISOString() },
     })
     if (!updated?.[0]) return reply(res, 409, { error: 'Evidence changed during OCR. Retry the operation.' })

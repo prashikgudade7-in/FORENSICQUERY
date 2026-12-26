@@ -1,4 +1,4 @@
-import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../../_lib/supabase.js'
+import { authenticate, databaseRequest, methodNotAllowed, reply, safeError } from '../_lib/supabase.js'
 import { extractTimeline } from '../../_lib/analysis.js'
 
 export default async function handler(req, res) {

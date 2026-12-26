@@ -14,7 +14,7 @@ Evidence-led investigation workspace for organising fictional or authorised case
 - Append-only evidence and investigation audit events.
 - Text extraction for UTF-8 TXT, LOG, CSV and JSON files.
 - PostgreSQL full-text search over evidence metadata and extracted text.
-- Source-retrieval Q&A that returns matching evidence excerpts and source identifiers.
+- Source-backed Q&A using evidence excerpts and exact source identifiers; optional Vercel AI Gateway generation is disabled by default and falls back to retrieval.
 - Rule-based timestamp extraction and potential contradiction candidates.
 - Printable workspace reports and JSON export.
 
@@ -22,7 +22,7 @@ Evidence-led investigation workspace for organising fictional or authorised case
 
 - PDF, ZIP, image, audio and video files can be uploaded and hash-verified when they pass the file checks, but their contents are not currently extracted or indexed. PDF parsing, OCR, audio/video transcription and archive inspection remain future work.
 - File signature checks are not malware scanning and do not prove a file is safe.
-- Q&A is currently retrieval-based, not generative AI. It returns matched excerpts; it does not independently interpret evidence or establish findings.
+- Q&A always retrieves source excerpts. Optional generative answers require explicit server-side AI Gateway configuration; generated answers are checked for citations to retrieved evidence IDs but can still be wrong and do not establish findings.
 - Timeline and contradiction detection are deterministic heuristics. They can miss events and produce false positives. Every candidate requires human review against the original file.
 - The audit tables are append-only for normal authenticated application users, not tamper-proof against project/database administrators.
 - Live Supabase integration, two-account BOLA/RLS tests, storage lifecycle tests, backup/restore drills and production penetration testing remain outstanding.
@@ -72,6 +72,16 @@ Before applying anything to a real project:
 5. Apply only unapplied migrations, then run the live RLS and storage tests.
 
 Do not assume that a migration file has been applied because it exists in this repository. In particular, document search and investigation audit require the later migrations that add their columns, functions and tables. Enable TOTP verification in Supabase Auth settings before allowing workspace access.
+
+## Optional source-grounded AI
+
+AI generation is disabled by default. To enable it deliberately, configure these server-side Vercel variables:
+
+- `AI_GATEWAY_ENABLED=true`
+- `AI_GATEWAY_MODEL=provider/model` — choose an exact current ID from the public AI Gateway model catalog.
+- `AI_GATEWAY_API_KEY` — optional when the Vercel deployment supplies an OIDC token.
+
+Only retrieved excerpts (not original uploaded files) are sent to AI Gateway. Review the provider's data handling terms before enabling this for sensitive evidence. Requests are rate-limited, answers must cite IDs from the retrieved source set, and the application falls back to retrieval-only mode if generation is unavailable. No live AI request or spend test has been performed as part of this code change.
 
 ## API overview
 

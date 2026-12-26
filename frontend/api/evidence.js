@@ -44,7 +44,7 @@ export default async function handler(req, res) {
     }
     if (req.method === 'GET') {
       const rows = await databaseRequest(auth, 'evidence_records', {
-        query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,storage_path,extracted_text,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',
+        query: 'select=id,investigation_id,name,evidence_type,source,description,sha256,file_name,file_size,mime_type,storage_path,extracted_text,ocr_text,ocr_status,extraction_method,extraction_completed_at,integrity_label,archived_at,created_at,updated_at&archived_at=is.null&order=created_at.desc',
       })
       return reply(res, 200, { evidence: rows })
     }

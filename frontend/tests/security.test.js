@@ -47,7 +47,7 @@ test('rate limiter fails closed when Supabase configuration is missing', async (
   const oldKey = process.env.SUPABASE_PUBLISHABLE_KEY
   delete process.env.SUPABASE_URL
   delete process.env.SUPABASE_PUBLISHABLE_KEY
-  assert.equal(await rateLimit({ headers: {} }, 'signin'), false)
+  assert.equal(await rateLimit({ headers: {} }, 'api'), false)
   if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl
   if (oldKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY; else process.env.SUPABASE_PUBLISHABLE_KEY = oldKey
 })
@@ -62,14 +62,13 @@ test('rate limiter calls the database RPC using the publishable API key', async 
     return { ok: true, json: async () => true }
   }
   try {
-    const allowed = await rateLimit({ headers: { 'x-vercel-forwarded-for': '203.0.113.10' } }, 'signin', 'user@example.test')
+    const allowed = await rateLimit({ headers: {} }, 'api', 'user-access-token')
     assert.equal(allowed, true)
-    assert.equal(request.url, 'https://project.example.test/rest/v1/rpc/consume_auth_rate_limit')
+    assert.equal(request.url, 'https://project.example.test/rest/v1/rpc/consume_user_rate_limit')
     assert.equal(request.options.headers.apikey, 'sb_publishable_test')
-    assert.equal('Authorization' in request.options.headers, false)
+    assert.equal(request.options.headers.Authorization, 'Bearer user-access-token')
     const body = JSON.parse(request.options.body)
-    assert.match(body.p_rate_key, /^[a-f0-9]{64}$/)
-    assert.equal(body.p_limit, 8)
+    assert.deepEqual(body, { p_action: 'api' })
   } finally {
     globalThis.fetch = oldFetch
     delete process.env.SUPABASE_URL
@@ -87,9 +86,8 @@ test('upload rate limit is stricter than general API traffic', async () => {
     return { ok: true, json: async () => true }
   }
   try {
-    assert.equal(await rateLimit({ headers: {} }, 'upload', 'user-id'), true)
-    assert.equal(body.p_limit, 10)
-    assert.equal(body.p_window_seconds, 3600)
+    assert.equal(await rateLimit({ headers: {} }, 'upload', 'user-access-token'), true)
+    assert.deepEqual(body, { p_action: 'upload' })
   } finally {
     globalThis.fetch = oldFetch
     delete process.env.SUPABASE_URL
@@ -129,9 +127,8 @@ test('optional AI requests have a stricter per-user rate limit', async () => {
     return { ok: true, json: async () => true }
   }
   try {
-    assert.equal(await rateLimit({ headers: {} }, 'ai', 'user-id'), true)
-    assert.equal(body.p_limit, 5)
-    assert.equal(body.p_window_seconds, 60)
+    assert.equal(await rateLimit({ headers: {} }, 'ai', 'user-access-token'), true)
+    assert.deepEqual(body, { p_action: 'ai' })
   } finally {
     globalThis.fetch = oldFetch
     delete process.env.SUPABASE_URL
@@ -150,11 +147,9 @@ test('expensive evidence operations have bounded per-user action limits', async 
   }
   try {
     for (const action of ['process', 'download', 'search', 'report']) {
-      assert.equal(await rateLimit({ headers: {} }, action, 'user-id'), true)
+      assert.equal(await rateLimit({ headers: {} }, action, 'user-access-token'), true)
     }
-    assert.deepEqual(calls.map(call => [call.p_limit, call.p_window_seconds]), [
-      [20, 3600], [30, 3600], [60, 60], [5, 60],
-    ])
+    assert.deepEqual(calls.map(call => call.p_action), ['process', 'download', 'search', 'report'])
   } finally {
     globalThis.fetch = oldFetch
     delete process.env.SUPABASE_URL
@@ -182,4 +177,11 @@ test('Vercel preview requests are restricted to the exact deployment origin', ()
     if (previous.url === undefined) delete process.env.VERCEL_URL; else process.env.VERCEL_URL = previous.url
     if (previous.node === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous.node
   }
+})
+
+test('anonymous sign-in and sign-up do not call the public rate-limit RPC', async () => {
+  const signin = await (await import('node:fs/promises')).readFile(new URL('../api/auth/signin.js', import.meta.url), 'utf8')
+  const signup = await (await import('node:fs/promises')).readFile(new URL('../api/auth/signup.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(signin, /rateLimit\(/)
+  assert.doesNotMatch(signup, /rateLimit\(/)
 })

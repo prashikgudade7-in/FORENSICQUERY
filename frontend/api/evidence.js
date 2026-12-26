@@ -30,10 +30,15 @@ function validateFileMetadata(input) {
 }
 
 async function addEvent(auth, evidenceId, eventType, details = {}) {
-  return databaseRequest(auth, 'evidence_events', {
-    method: 'POST',
-    body: { owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: evidenceId || null, event_type: eventType, details },
-  })
+  try {
+    await databaseRequest(auth, 'evidence_events', {
+      method: 'POST',
+      body: { owner_id: auth.user.id, actor_id: auth.user.id, evidence_id: evidenceId || null, event_type: eventType, details },
+    })
+    return true
+  } catch {
+    return false
+  }
 }
 
 export default async function handler(req, res) {
@@ -73,8 +78,8 @@ export default async function handler(req, res) {
         }).catch(() => null)
         storageDeleted = Boolean(storageResponse?.ok)
       }
-      if (archived) await addEvent(auth, archived.id, 'archived', { note: 'Evidence metadata archived; storage cleanup attempted.', storage_deleted: storageDeleted })
-      return reply(res, 200, { success: true, storage_deleted: storageDeleted })
+      const auditRecorded = await addEvent(auth, archived.id, 'archived', { note: 'Evidence metadata archived; storage cleanup attempted.', storage_deleted: storageDeleted })
+      return reply(res, 200, { success: true, storage_deleted: storageDeleted, audit_recorded: auditRecorded })
     }
 
     if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 160) {
@@ -99,8 +104,8 @@ export default async function handler(req, res) {
       const rows = await databaseRequest(auth, 'evidence_records', {
         method: 'PATCH', query: `id=eq.${input.id}&archived_at=is.null`, body: { investigation_id, name, evidence_type, source, description, updated_at },
       })
-      if (rows?.[0]) await addEvent(auth, rows[0].id, 'metadata_updated')
-      return reply(res, 200, { evidence: rows?.[0] || null })
+      const auditRecorded = rows?.[0] ? await addEvent(auth, rows[0].id, 'metadata_updated') : false
+      return reply(res, 200, { evidence: rows?.[0] || null, audit_recorded: auditRecorded })
     }
 
     const rows = await databaseRequest(auth, 'evidence_records', {
@@ -108,8 +113,8 @@ export default async function handler(req, res) {
       body: { ...metadata, owner_id: auth.user.id, integrity_label: 'Unverified' },
     })
     const evidence = rows?.[0]
-    if (evidence) await addEvent(auth, evidence.id, 'registered', { note: 'Evidence metadata registered through FORENSICQUERY API.' })
-    return reply(res, 201, { evidence })
+    const auditRecorded = evidence ? await addEvent(auth, evidence.id, 'registered', { note: 'Evidence metadata registered through FORENSICQUERY API.' }) : false
+    return reply(res, 201, { evidence, audit_recorded: auditRecorded })
   } catch (error) {
     return reply(res, error.status || 503, safeError(error))
   }

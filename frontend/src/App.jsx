@@ -215,7 +215,7 @@ function EvidenceAuditTrail({ events, evidence }) {
       const title = labels[event.type] || 'Evidence event'
       const name = evidenceNames.get(event.evidenceId) || detail.file_name || 'Evidence record'
       const description = event.type === 'file_uploaded'
-        ? [detail.file_name, Number.isFinite(detail.file_size) ? formatBytes(detail.file_size) : null, detail.mime_type].filter(Boolean).join(' · ')
+        ? [detail.file_name, Number.isFinite(detail.file_size) ? formatBytes(detail.file_size) : null, detail.mime_type, detail.extraction_status === 'extracted' ? `Text extracted: ${detail.extracted_characters || 0} characters` : detail.extraction_status === 'no_text_found' ? 'No readable text found' : detail.extraction_status === 'extraction_failed' ? 'Text extraction failed' : null].filter(Boolean).join(' · ')
         : typeof detail.note === 'string' ? detail.note : event.type === 'metadata_updated' ? 'Record fields were changed.' : ''
       return <article className="audit-row" key={event.id}>
         <span className="audit-marker"><Activity size={14}/></span>

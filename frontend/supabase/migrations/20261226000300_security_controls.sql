@@ -145,7 +145,6 @@ for select to authenticated using (
     select 1 from public.evidence_records e
     where e.id::text = (storage.foldername(name))[3]
       and e.owner_id = (select auth.uid())
-      and coalesce(e.investigation_id::text, 'unlinked') = (storage.foldername(name))[2]
   )
 );
 

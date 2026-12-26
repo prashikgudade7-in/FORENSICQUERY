@@ -40,7 +40,7 @@ export default async function handler(req, res) {
     let mode = 'source-retrieval'
     let aiStatus = process.env.AI_GATEWAY_ENABLED === 'true' ? 'unavailable' : 'disabled'
     const model = process.env.AI_GATEWAY_MODEL
-    const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token']
+    const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN
     if (sources.length && process.env.AI_GATEWAY_ENABLED === 'true' && model && token) {
       const allowed = await rateLimit(req, 'ai', auth.token).catch(() => null)
       if (allowed) {

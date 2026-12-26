@@ -13,7 +13,7 @@ const EVIDENCE_ID = '22222222-2222-4222-8222-222222222222'
 const csrf = 'f'.repeat(64)
 const token = `e30.${Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url')}.signature`
 function request() {
-  const body = { id: EVIDENCE_ID }
+  const body = { id: EVIDENCE_ID, external_processing_consent: true }
   return { method: 'POST', headers: {
     origin: 'http://localhost:5173', cookie: `fq_access=${token}; fq_csrf=${csrf}`,
     'x-csrf-token': csrf, 'content-length': String(JSON.stringify(body).length),

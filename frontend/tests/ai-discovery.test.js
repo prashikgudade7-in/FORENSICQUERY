@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const root = resolve(process.cwd(), "frontend/public");
+const root = resolve(process.cwd(), "public");
 const read = (path) => readFile(resolve(root, path), "utf8");
 
 test("public AI discovery documents exist and are linked from llms.txt", async () => {

@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "product": "FORENSICQUERY",
+  "features": [
+    {
+      "id": "investigations",
+      "name": "Investigation management",
+      "status": "implemented"
+    },
+    {
+      "id": "evidence-metadata",
+      "name": "Evidence metadata management",
+      "status": "implemented"
+    },
+    {
+      "id": "sha256",
+      "name": "Browser-side SHA-256 hashing",
+      "status": "implemented",
+      "limitations": "Hashing alone does not prove provenance or authenticity."
+    },
+    {
+      "id": "activity-history",
+      "name": "Activity history",
+      "status": "implemented"
+    },
+    {
+      "id": "exports",
+      "name": "JSON export and printable reports",
+      "status": "implemented"
+    },
+    {
+      "id": "auth",
+      "name": "Supabase Auth proxy",
+      "status": "implemented"
+    },
+    {
+      "id": "owner-isolation",
+      "name": "Owner-scoped API and RLS",
+      "status": "implemented"
+    },
+    {
+      "id": "evidence-file-storage",
+      "name": "Private evidence file upload and signed download",
+      "status": "not-implemented"
+    },
+    {
+      "id": "ai-investigation",
+      "name": "AI investigation Q&A",
+      "status": "planned-or-unverified"
+    },
+    {
+      "id": "contradictions",
+      "name": "Contradiction analysis",
+      "status": "planned-or-unverified"
+    },
+    {
+      "id": "timeline",
+      "name": "Timeline analysis",
+      "status": "planned-or-unverified"
+    }
+  ],
+  "safety": {
+    "demo_materials": "fictional-or-synthetic",
+    "ai_outputs_are_leads_not_findings": true,
+    "source_citations_required": true,
+    "abstain_when_evidence_insufficient": true
+  },
+  "privacy": {
+    "private_investigations_public": false,
+    "evidence_contents_public": false,
+    "secrets_public": false
+  }
+}

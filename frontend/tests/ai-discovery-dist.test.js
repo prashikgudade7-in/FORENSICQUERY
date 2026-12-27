@@ -9,5 +9,5 @@ test("production build publishes AI discovery assets", async () => {
     await access(resolve(root, path));
   }
   const registry = JSON.parse(await readFile(resolve(root, "ai/features.json"), "utf8"));
-  assert.equal(registry.product, "ACCESSIFY");
+  assert.equal(registry.product, "FORENSICQUERY");
 });

@@ -1,0 +1,30 @@
+# FORENSICQUERY
+
+> Evidence-backed investigation workspace for organizing case materials and asking source-grounded questions across evidence.
+
+## Documentation
+- [Product overview](ai/overview.md)
+- [Machine-readable feature registry](ai/features.json)
+- [Repository README](README.md) — setup, backend API, authentication, security, and implementation status.
+
+## Current capabilities documented
+- Investigation management.
+- Evidence metadata records.
+- Browser-side SHA-256 hashing of selected files.
+- Activity history.
+- JSON export and printable reports.
+- Owner-scoped investigation and evidence metadata APIs.
+- Supabase Auth proxy with Secure, HttpOnly, SameSite cookies.
+- Same-origin validation, CSRF header checks, database-backed per-user rate limits, and owner-scoped RLS.
+
+## Limitations and evidence principles
+- Use fictional or synthetic case materials for demonstrations.
+- File bytes are not uploaded or retained by the current hashing flow.
+- Private file-byte upload and signed download are not implemented.
+- A hash does not independently prove provenance, authenticity, or an unbroken chain of custody.
+- AI observations are leads for human review, not findings of guilt.
+- Source-grounded answers should cite evidence and abstain when evidence is insufficient.
+- Planned modules must not be described as operational unless confirmed in the current implementation.
+
+## AI crawler guidance
+This documentation does not grant access to private investigations, evidence content, user accounts, or stored records. Never expose credentials or infer guilt from case data.

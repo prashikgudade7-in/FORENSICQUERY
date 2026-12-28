@@ -233,3 +233,11 @@
 @media(max-width:900px){.auth-layout{grid-template-columns:minmax(0,1fr) minmax(360px,.95fr)}.auth-story{padding:28px 28px 24px}.auth-brand-logo{width:116px;height:116px}.auth-story-main h1{font-size:48px}.auth-panel{padding:34px 25px}}
 @media(max-width:700px){.auth-layout{display:block}.auth-story{display:none}.auth-panel{min-height:100vh;padding:25px 22px 22px}.auth-mobile-brand{display:block;margin-bottom:38px}.auth-mobile-brand .auth-brand{justify-content:flex-start}.auth-mobile-brand .auth-brand-logo{width:108px;height:108px}.auth-panel-inner{max-width:420px}.auth-panel-bottom{margin-top:30px}.auth-security-note{margin-top:25px}}
 @media(max-width:380px){.auth-panel{padding:20px 17px 18px}.auth-mobile-brand{margin-bottom:30px}.auth-mobile-brand .auth-brand-logo{width:96px;height:96px}.auth-form-heading h2{font-size:27px}}
+
+/* Exact supplied FORENSICQUERY logo: preserve its square artwork and prevent header collisions. */
+.auth-story-top{align-items:flex-start;flex-wrap:wrap;gap:18px 24px}
+.auth-brand-logo{width:200px;height:200px;max-width:100%;flex:0 0 auto;display:block;object-fit:contain;background:#000;border:0;border-radius:0;box-shadow:none}
+.auth-loading .auth-brand-logo{width:160px;height:160px}
+@media(max-width:900px){.auth-brand-logo{width:168px;height:168px}}
+@media(max-width:700px){.auth-mobile-brand .auth-brand-logo{width:142px;height:142px}}
+@media(max-width:380px){.auth-mobile-brand .auth-brand-logo{width:124px;height:124px}}

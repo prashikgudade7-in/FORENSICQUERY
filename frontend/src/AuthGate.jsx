@@ -5,7 +5,7 @@ import { authConfigured, restoreSession, signIn, signOut, signUp, confirmEmail, 
 
 function Brand({ compact = false }) {
   return <div className={compact ? 'auth-brand auth-brand-compact' : 'auth-brand'}>
-    <img className="auth-brand-logo" src="/forensicquery-logo.svg" alt="FORENSICQUERY — detective emblem" />
+    <img className="auth-brand-logo" src="/forensicquery-logo.webp" alt="FORENSICQUERY detective emblem and wordmark" />
   </div>
 }
 

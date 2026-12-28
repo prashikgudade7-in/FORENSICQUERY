@@ -83,6 +83,15 @@ export default async function handler(req, res) {
       return reply(res, 200, { user })
     }
     const action = req.body?.action
+    if (action === 'confirm') {
+      const accessToken = String(req.body?.access_token || '')
+      const refreshToken = String(req.body?.refresh_token || '')
+      if (!accessToken || !refreshToken) return reply(res, 400, { error: 'The confirmation link is missing its session tokens. Request a new confirmation email.' })
+      const user = await getUser(accessToken)
+      if (!user?.id || !user.email_confirmed_at) return reply(res, 401, { error: 'Email confirmation could not be verified. Request a new confirmation email.' })
+      setSession(res, { access_token: accessToken, refresh_token: refreshToken, expires_in: 3600 })
+      return reply(res, 200, { user })
+    }
     if (action === 'logout') {
       if (jar[ACCESS]) {
         const url = process.env.SUPABASE_URL.replace(/\/$/, '')
@@ -99,7 +108,11 @@ export default async function handler(req, res) {
       const email = String(req.body.email || '').trim().toLowerCase()
       const password = String(req.body.password || '')
       if (password.length < 12 || password.length > 128) return reply(res, 400, { error: 'Use a password between 12 and 128 characters.' })
-      session = await authRequest('signup', { email, password })
+      const host = req.headers.host
+      const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim()
+      if (!host || !/^[a-z0-9.-]+(?::\d+)?$/i.test(host)) return reply(res, 400, { error: 'Could not determine the application URL for email confirmation.' })
+      const redirectTo = `${proto}://${host}/auth/callback`
+      session = await authRequest(`signup?redirect_to=${encodeURIComponent(redirectTo)}`, { email, password })
       if (!session.access_token || !session.refresh_token) return reply(res, 200, { needsEmailConfirmation: true })
     } else if (action === 'refresh') {
       if (!jar[REFRESH]) return reply(res, 401, { error: 'Session expired. Sign in again.' })

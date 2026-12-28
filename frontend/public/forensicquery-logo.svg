@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
+<title id="title">FORENSICQUERY detective emblem</title><desc id="desc">White faceless detective in a fedora and coat, with the FORENSICQUERY wordmark, on black.</desc>
+<rect width="640" height="640" fill="#050505"/>
+<g fill="#f7f7f5">
+<path d="M178 190c10-36 51-58 104-61 48-3 87 11 112 33 17 15 28 36 29 58-24 11-54 17-86 17H215c-19 0-35-3-49-9 1-14 5-27 12-38Zm30-20c42 9 104 10 164 1-22-22-51-31-88-30-35 1-61 11-76 29Z"/>
+<path d="M232 245c21 18 46 27 77 27 31 0 57-9 78-27l-9 54c-4 26-24 48-48 59l-21 10-21-10c-24-11-44-33-48-59l-8-54Z"/>
+<path d="M210 340c-45 18-76 48-94 88l-26 112c-4 17 8 31 25 31h416c17 0 29-14 25-31l-26-112c-18-40-49-70-94-88l-49-20-22 43-47 36-47-36-22-43-59 20Z"/>
+<path d="m232 324 42 44 35 34 35-34 42-44-12 65-65 69-65-69-12-65Z" fill="#050505"/>
+<path d="m309 389 15 0 18 42-14 116h-23l-14-116 18-42Z" fill="#050505"/>
+<path d="M143 487 116 550h31l31-48-35-15Zm354 0 27 63h-31l-31-48 35-15Z" fill="#050505"/>
+</g>
+<text x="320" y="598" text-anchor="middle" fill="#f7f7f5" font-family="Georgia, 'Times New Roman', serif" font-size="48" font-weight="700" letter-spacing="-2">FORENSICQUERY</text>
+</svg>

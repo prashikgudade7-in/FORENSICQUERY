@@ -45,6 +45,12 @@ export async function signUp(email, password) {
   currentUser = data.user || null
   return { session: currentUser ? { user: currentUser } : null, user: currentUser, needsEmailConfirmation: data.needsEmailConfirmation }
 }
+export async function confirmEmail(accessToken, refreshToken) {
+  const data = await api('/api/auth', { action: 'confirm', access_token: accessToken, refresh_token: refreshToken })
+  currentUser = data.user || null
+  if (!currentUser) throw new Error('Email confirmation did not create a valid session.')
+  return { user: currentUser }
+}
 export async function signOut() {
   try { await api('/api/auth', { action: 'logout' }) } finally { currentUser = null }
 }

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Fingerprint, ShieldCheck, ArrowRight, LockKeyhole, FileSearch, ScanSearch } from 'lucide-react'
+import { ShieldCheck, ArrowRight, LockKeyhole, FileSearch, ScanSearch } from 'lucide-react'
 import App from './App.jsx'
 import { authConfigured, restoreSession, signIn, signOut, signUp, confirmEmail, completeMfaLogin } from './lib/auth.js'
 
 function Brand({ compact = false }) {
   return <div className={compact ? 'auth-brand auth-brand-compact' : 'auth-brand'}>
-    <div className="auth-brand-mark"><Fingerprint size={25} strokeWidth={1.8}/></div>
-    <div className="auth-brand-copy"><strong>FORENSIC<span>QUERY</span></strong><small>INVESTIGATION INTELLIGENCE</small></div>
+    <img className="auth-brand-logo" src="/forensicquery-logo.svg" alt="FORENSICQUERY — detective emblem" />
   </div>
 }
 
@@ -73,13 +72,13 @@ export default function AuthGate() {
       <aside className="auth-story">
         <div className="auth-story-top"><Brand/><span className="auth-classification"><i/> PRIVATE WORKSPACE</span></div>
         <div className="auth-story-main">
-          <div className="auth-kicker"><span/> EVIDENCE. CONTEXT. CLARITY.</div>
-          <h1>Every detail<br/>has a <em>place.</em></h1>
-          <p className="auth-story-copy">A structured workspace for organising case materials, tracing evidence and reviewing what the records actually say.</p>
+          <div className="auth-kicker"><span/> EVIDENCE INTELLIGENCE PLATFORM</div>
+          <h1>See the evidence.<br/><em>Understand</em><br/>the story.</h1>
+          <p className="auth-story-copy">One secure workspace to organise case material, trace every source, and examine what the records actually support.</p>
           <div className="auth-feature-list">
-            <div><span className="auth-feature-icon"><FileSearch size={17}/></span><div><strong>Evidence, organised</strong><small>Keep case records and source files together.</small></div></div>
-            <div><span className="auth-feature-icon"><ScanSearch size={17}/></span><div><strong>Source-led review</strong><small>Trace observations back to their original records.</small></div></div>
-            <div><span className="auth-feature-icon"><ShieldCheck size={17}/></span><div><strong>Private by design</strong><small>Account-scoped access with database policies.</small></div></div>
+            <div><span className="auth-feature-icon"><FileSearch size={17}/></span><div><strong>A complete evidence vault</strong><small>Keep case records and source files connected.</small></div></div>
+            <div><span className="auth-feature-icon"><ScanSearch size={17}/></span><div><strong>Answers with sources</strong><small>Review every answer against its original record.</small></div></div>
+            <div><span className="auth-feature-icon"><ShieldCheck size={17}/></span><div><strong>Controlled workspace</strong><small>Account-scoped access and protected sessions.</small></div></div>
           </div>
         </div>
         <div className="auth-story-footer"><span>FORENSICQUERY / SECURE ACCESS</span><span>BUILT FOR CAREFUL REVIEW</span></div>
@@ -87,7 +86,7 @@ export default function AuthGate() {
       <section className="auth-panel">
         <div className="auth-panel-inner">
           <div className="auth-mobile-brand"><Brand/></div>
-          <div className="auth-form-heading"><div className="auth-kicker">{mode==='signin'?'RETURNING INVESTIGATOR':'GET STARTED'}</div><h2>{mode==='signin'?'Welcome back.':'Create your account.'}</h2><p>{mode==='signin'?'Sign in to continue to your investigation workspace.':'Set up a secure account for your investigation workspace.'}</p></div>
+          <div className="auth-form-heading"><div className="auth-kicker">{mode==='signin'?'SECURE WORKSPACE ACCESS':'CREATE YOUR WORKSPACE'}</div><h2>{mode==='signin'?'Welcome back.':'Start your workspace.'}</h2><p>{mode==='signin'?'Sign in to access your evidence workspace.':'Create an account to organise and review your case material.'}</p></div>
           {!authConfigured&&<div className="auth-config-warning"><strong>Authentication is not configured</strong><span>Set the required server-side Supabase environment variables before signing in.</span></div>}
           {error&&<div className="auth-alert error" role="alert">{error}</div>}
           {message&&<div className="auth-alert success" role="status">{message}</div>}

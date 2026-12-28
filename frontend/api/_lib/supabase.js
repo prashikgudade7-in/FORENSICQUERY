@@ -11,16 +11,15 @@ function readCookie(req, name) {
 }
 function originAllowed(req) {
   const origin = req.headers.origin
-  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim()
-  const host = forwardedHost || String(req.headers.host || '').split(',')[0].trim()
-  if (!host) return false
-  // Vercel may expose the public host through x-forwarded-host. Compare parsed
-  // origins instead of reconstructing them from potentially internal headers.
   if (!origin) return req.method === 'GET'
   try {
     const parsed = new URL(origin)
-    const proto = String(req.headers['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim()
-    return parsed.host.toLowerCase() === host.toLowerCase() && parsed.protocol === `${proto}:`
+    const candidates = [
+      req.headers.host,
+      req.headers['x-forwarded-host'],
+      req.headers['x-vercel-deployment-url'],
+    ].flatMap(value => String(value || '').split(',')).map(value => value.trim().toLowerCase()).filter(Boolean)
+    return parsed.protocol === 'https:' && candidates.includes(parsed.host.toLowerCase())
   } catch {
     return false
   }

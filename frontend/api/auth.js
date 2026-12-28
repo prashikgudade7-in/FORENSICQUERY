@@ -30,9 +30,12 @@ function clearSession(res) {
 }
 function originAllowed(req) {
   const origin = req.headers.origin
-  if (!origin) return false
   const host = req.headers.host
-  const proto = req.headers['x-forwarded-proto'] || (host?.startsWith('localhost') ? 'http' : 'https')
+  if (!host) return false
+  // Browsers normally omit Origin on same-origin GET requests. GET is read-only;
+  // state-changing requests must carry a matching Origin as well as the CSRF header.
+  if (!origin) return req.method === 'GET'
+  const proto = String(req.headers['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim()
   return origin === `${proto}://${host}`
 }
 async function authRequest(path, body) {
@@ -47,7 +50,10 @@ async function authRequest(path, body) {
     body: JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw Object.assign(new Error(data.msg || data.message || 'Authentication failed.'), { status: response.status >= 500 ? 503 : 401 })
+  if (!response.ok) {
+    const detail = data.error_description || data.msg || data.message || data.error
+    throw Object.assign(new Error(typeof detail === 'string' ? detail : 'Authentication failed.'), { status: response.status >= 500 ? 503 : response.status })
+  }
   return data
 }
 async function getUser(accessToken) {
@@ -106,6 +112,12 @@ export default async function handler(req, res) {
     return reply(res, 200, { user: session.user || null })
   } catch (error) {
     clearSession(res)
-    return reply(res, error.status || 503, { error: error.status === 401 ? 'Email or password is incorrect, or the session is invalid.' : (error.status === 400 ? 'The authentication request was rejected.' : 'Authentication service is temporarily unavailable.') })
+    const status = error.status || 503
+    const safeMessage = status === 401
+      ? 'Email or password is incorrect, or the session is invalid.'
+      : status === 400 || status === 422
+        ? (error.message || 'Check the email address and password requirements, then try again.')
+        : 'Authentication service is temporarily unavailable.'
+    return reply(res, status, { error: safeMessage })
   }
 }

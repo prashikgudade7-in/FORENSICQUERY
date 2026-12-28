@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Fingerprint, ShieldCheck, ArrowRight, LockKeyhole, FileSearch, ScanSearch } from 'lucide-react'
 import App from './App.jsx'
-import { authConfigured, restoreSession, signIn, signOut, signUp, completeMfaLogin } from './lib/auth.js'
+import { authConfigured, restoreSession, signIn, signOut, signUp, confirmEmail, completeMfaLogin } from './lib/auth.js'
 
 function Brand({ compact = false }) {
   return <div className={compact ? 'auth-brand auth-brand-compact' : 'auth-brand'}>
@@ -21,6 +21,31 @@ export default function AuthGate() {
   const [message,setMessage]=useState('')
   const [mfaLogin,setMfaLogin]=useState(null)
   const [mfaCode,setMfaCode]=useState('')
+
+  useEffect(()=>{
+    if (window.location.pathname !== '/auth/callback') return
+    let active = true
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const accessToken = params.get('access_token')
+    const refreshToken = params.get('refresh_token')
+    const callbackError = params.get('error_description') || params.get('error')
+    window.history.replaceState({}, document.title, '/auth/callback')
+    if (callbackError) {
+      setError(callbackError.replace(/\\+/g, ' '))
+      setChecking(false)
+      return () => { active = false }
+    }
+    if (!accessToken || !refreshToken) {
+      setError('This confirmation link is incomplete or expired. Request a new confirmation email.')
+      setChecking(false)
+      return () => { active = false }
+    }
+    confirmEmail(accessToken, refreshToken)
+      .then(value => { if (active) { setSession(value); setMessage('Email confirmed. Your account is ready.') } })
+      .catch(err => { if (active) setError(err.message || 'Email confirmation failed.') })
+      .finally(() => { if (active) setChecking(false) })
+    return () => { active = false }
+  }, [])
 
   useEffect(()=>{
     let active=true

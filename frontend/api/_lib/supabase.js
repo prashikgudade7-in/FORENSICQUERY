@@ -14,15 +14,11 @@ function originAllowed(req) {
   if (!origin) return req.method === 'GET'
   try {
     const parsed = new URL(origin)
-    const candidates = [
-      req.headers.host,
-      req.headers['x-forwarded-host'],
-      req.headers['x-vercel-deployment-url'],
-    ].flatMap(value => String(value || '').split(',')).map(value => value.trim().toLowerCase()).filter(Boolean)
+    const candidates = [req.headers.host, req.headers['x-forwarded-host'], req.headers['x-vercel-deployment-url']]
+      .flatMap(value => String(value || '').split(','))
+      .map(value => value.trim().toLowerCase()).filter(Boolean)
     return parsed.protocol === 'https:' && candidates.includes(parsed.host.toLowerCase())
-  } catch {
-    return false
-  }
+  } catch { return false }
 }
 export async function authenticate(req) {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '')

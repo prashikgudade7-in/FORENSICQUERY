@@ -10,13 +10,20 @@ function readCookie(req, name) {
   try { return decodeURIComponent(part.slice(name.length + 1)) } catch { return '' }
 }
 function originAllowed(req) {
-  const origin = req.headers.origin, host = req.headers.host
+  const origin = req.headers.origin
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim()
+  const host = forwardedHost || String(req.headers.host || '').split(',')[0].trim()
   if (!host) return false
-  // Same-origin GET requests commonly omit Origin. They remain protected by
-  // SameSite cookies and the required custom CSRF header below.
+  // Vercel may expose the public host through x-forwarded-host. Compare parsed
+  // origins instead of reconstructing them from potentially internal headers.
   if (!origin) return req.method === 'GET'
-  const proto = String(req.headers['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim()
-  return origin === `${proto}://${host}`
+  try {
+    const parsed = new URL(origin)
+    const proto = String(req.headers['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim()
+    return parsed.host.toLowerCase() === host.toLowerCase() && parsed.protocol === `${proto}:`
+  } catch {
+    return false
+  }
 }
 export async function authenticate(req) {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '')
